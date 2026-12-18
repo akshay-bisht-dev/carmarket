@@ -5,6 +5,7 @@ import { CATALOG, CITIES, PERMISSIONS, ROAD_TAX, ROLES, STATES } from './catalog
 import { putObject } from '../src/lib/storage.js';
 import { encrypt } from '../src/lib/crypto.js';
 import { creditWallet } from '../src/modules/wallet.js';
+import { invalidate, redis } from '../src/lib/redis.js';
 
 const prisma = new PrismaClient();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -31,6 +32,8 @@ async function reset() {
   const tables = await prisma.$queryRaw<Array<{ schemaname: string; tablename: string }>>`
     SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('marketplace','cms') AND tablename <> '_prisma_migrations'`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.schemaname}"."${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  // Cached catalogue/geo data now points at deleted rows, and rate-limit counters belong to the old data set.
+  for (const pattern of ['catalog:*', 'geo:*', 'rl:*']) await invalidate(pattern);
 }
 
 async function main() {
@@ -276,4 +279,7 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    await prisma.$disconnect();
+    await redis().quit().catch(() => undefined);
+  });

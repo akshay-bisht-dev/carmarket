@@ -71,6 +71,7 @@ infra/docker  Dockerfiles and the compose environment template
 | `npm run dev:api` / `npm run dev:web` | Run API (port 4000) / web (port 3000) in watch mode |
 | `npm run worker` | Background worker (when `QUEUE_MODE=bullmq`) |
 | `npm test` | API integration tests (needs Postgres + Redis) |
+| `npm run e2e -w @carmarket/web` | Browser end-to-end tests against the running stack (reseeds its database) |
 | `npm run typecheck` | Type-check both apps |
 | `npm run build` | Production build of both apps |
 | `npm run docs:openapi -w @carmarket/api` | Regenerate `docs/api/openapi.json` |

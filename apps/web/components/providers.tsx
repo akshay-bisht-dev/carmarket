@@ -56,10 +56,11 @@ export function AppProvider({ children, initialLocale }: { children: ReactNode; 
   }, [reload]);
 
   const setLocale = useCallback(
-    (l: Locale) => {
+    async (l: Locale) => {
       document.cookie = `locale=${l}; path=/; max-age=31536000; samesite=lax`;
       setLocaleState(l);
-      if (me) api('/auth/me', { method: 'PATCH', body: { locale: l } }).catch(() => undefined);
+      // Save to the profile before reloading, or the reload can cancel the request.
+      if (me) await api('/auth/me', { method: 'PATCH', body: { locale: l } }).catch(() => undefined);
       location.reload();
     },
     [me],

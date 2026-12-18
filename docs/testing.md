@@ -8,7 +8,7 @@
 npm test
 ```
 
-Current result: **6 files, 47 tests, all passing** (about 45 seconds). CI (`.github/workflows/ci.yml`) runs type checks, these tests, both builds, a dependency audit and both Docker image builds on every push and pull request.
+Current result: **6 files, 47 tests, all passing** (about 45 seconds). CI (`.github/workflows/ci.yml`) runs type checks, these tests, both builds and a dependency audit, then the end-to-end suite against production builds and a Docker Compose smoke test, on every push and pull request.
 
 | File | What it proves |
 |---|---|
@@ -33,16 +33,37 @@ npm run build
 
 Both apps type-check under `strict`, and `next build` compiles every route of the web app (marketplace, account, dealer portal, admin).
 
-## Browser checks (Playwright)
+## Automated: end-to-end tests (Playwright)
 
-The flows below were driven in Chromium against the seeded stack while building the web app. They are not yet a committed suite; turning them into `apps/web/e2e` specs is the first item under "Next steps".
+`apps/web/e2e`, run against a running stack (web on `E2E_BASE_URL`, default `http://localhost:3000`, with the API behind it):
 
-| Area | Flow checked |
+```bash
+npm run e2e -w @carmarket/web
+```
+
+The global setup reseeds the database the API uses (`seed.ts --reset`, which also clears cached catalogue data and rate-limit counters), then signs each demo user in once and reuses the session cookies. Point it at a development or CI database only; it refuses to run with `NODE_ENV=production`. Set `E2E_SKIP_SEED=1` to keep the current data.
+
+Current result: **20 tests, all passing** (about 2 minutes), stable across repeated runs.
+
+| Spec | What it proves |
 |---|---|
-| Marketplace | Home, search with filters, listing detail (gallery, EMI, contact), compare, dealer page, city landing pages, tools, articles, 404s |
-| Account | Login (email, OTP), favourites, saved searches, sell-your-car editor, security settings |
-| Dealer portal | All 13 portal pages render for an owner; dealership switching |
-| Admin | All 22 admin pages render without errors; approve and reject listings; approve a dealer document and verify the dealer; ledgered wallet adjustment; lead override options; review moderation; settings change and revert; catalogue drill-down to variants; audit entries recorded |
+| `marketplace.spec.ts` | Plain-language search from the home page; listing detail with price, contact and `Car` structured data; comparing two cars; switching to Hindi and back; dealer, city and tool pages; sitemap and robots; 404 for unknown listings |
+| `journeys.spec.ts` | **Rule 8**: a customer without a verified mobile is asked to verify before enquiring. **Rules 4–5**: a customer enquires, the enquiry appears in their account, the dealer opens the lead, sees contact details locked, accepts and then sees the phone number. **Rule 1**: a seller creates a listing through the four-step editor (details, photo, RC document, submit); the public cannot see it; an admin approves it; it goes live |
+| `dealer.spec.ts` | Every portal page opens for an owner; marking a car reserved; sales staff do not see billing |
+| `admin.spec.ts` | All 21 admin sections render; approving a dealer document and verifying the dealer (**rule 2**); rejecting a listing with a reason; changing a setting and finding it in the audit log; report charts with their table view; a customer gets 403 from admin APIs |
+| `mobile.spec.ts` | On a Pixel 7 viewport: menu, search, listing detail, and no horizontal overflow |
+
+Writing this suite found and fixed three real bugs:
+- Clicking a contact button before the signed-in user had loaded sent them to the login page. The buttons now stay disabled until the session is known.
+- After saving a new listing's details, the editor could jump back a step mid-upload, because changing the address remounted it. It now updates the address without remounting.
+- Switching language reloaded the page before the choice was saved to the user's profile.
+
+## Automated: Docker Compose stack
+
+The `compose` job in CI builds both images, starts the full stack (PostGIS, Redis, migrate, API, worker, web) with throwaway production secrets, seeds it, and checks that:
+- every service is running and the migration finished;
+- the home page, listing search and sitemap work through the web container;
+- production refuses admin APIs to a staff session without two-factor sign-in.
 
 ## Manual test checklist before release
 
@@ -56,7 +77,6 @@ The flows below were driven in Chromium against the seeded stack while building 
 
 ## Next steps
 
-- Commit the Playwright flows as `apps/web/e2e` and run them in CI.
 - Component tests for the listing editor and the dealer import screen.
 - Load test search and lead creation (k6) at the expected launch traffic.
 - External penetration test (see security.md).

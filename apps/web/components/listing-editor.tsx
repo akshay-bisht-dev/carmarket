@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+
 import { useEffect, useMemo, useState } from 'react';
 import { Check, FileText, Trash2, Upload } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
@@ -29,7 +29,6 @@ function useCatalog() {
 export function ListingEditor({ mode, id }: { mode: Mode; id?: string }) {
   const base = mode === 'dealer' ? '/dealer/inventory' : '/me/listings';
   const dealer = mode === 'dealer';
-  const router = useRouter();
   const { me } = useApp();
   const { models, cities } = useCatalog();
   const [listing, setListing] = useState<any>(null);
@@ -132,7 +131,9 @@ export function ListingEditor({ mode, id }: { mode: Mode; id?: string }) {
         if (dealer) body.type = f.type;
         const l = await api(base, { method: 'POST', body, dealer });
         setListing(l);
-        router.replace(dealer ? `/dealer/inventory/${l.id}` : `/account/listings/${l.id}`);
+        // Update the address without remounting the editor, so the seller stays on the next step
+        // (a router navigation would mount a fresh editor and could reset the step mid-upload).
+        window.history.replaceState(null, '', dealer ? `/dealer/inventory/${l.id}` : `/account/listings/${l.id}`);
       } else {
         const l = await api(`${base}/${listing.id}`, { method: 'PATCH', body, dealer });
         setListing({ ...listing, ...l });

@@ -11,7 +11,7 @@ import { PhoneVerify } from './phone-verify';
 type Mode = null | 'ENQUIRY' | 'TEST_DRIVE' | 'BEST_OFFER' | 'INSPECTION' | 'REPORT' | 'VERIFY';
 
 export function ListingContact({ listing }: { listing: { id: string; title: string; type: string; sellerType: string; status: string } }) {
-  const { me, t } = useApp();
+  const { me, loading, t } = useApp();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(null);
   const [pending, setPending] = useState<Mode | 'PHONE' | 'WHATSAPP'>(null);
@@ -25,6 +25,7 @@ export function ListingContact({ listing }: { listing: { id: string; title: stri
   const [busy, setBusy] = useState(false);
 
   const gate = (next: Mode | 'PHONE' | 'WHATSAPP') => {
+    if (loading) return false; // buttons are disabled until we know who is signed in
     if (!me) {
       router.push(`/login?next=${encodeURIComponent(location.pathname)}`);
       return false;
@@ -100,24 +101,24 @@ export function ListingContact({ listing }: { listing: { id: string; title: stri
           <Phone size={18} /> {revealed.phone}
         </a>
       ) : (
-        <button className="btn btn-primary w-full text-base" onClick={() => reveal('PHONE')}>
+        <button disabled={loading} className="btn btn-primary w-full text-base" onClick={() => reveal('PHONE')}>
           <Phone size={18} /> {t('listing.call')}
         </button>
       )}
-      <button className="btn w-full bg-green-600 text-white hover:bg-green-700" onClick={() => (revealed?.whatsappUrl ? window.open(revealed.whatsappUrl, '_blank', 'noopener') : reveal('WHATSAPP'))}>
+      <button disabled={loading} className="btn w-full bg-green-600 text-white hover:bg-green-700" onClick={() => (revealed?.whatsappUrl ? window.open(revealed.whatsappUrl, '_blank', 'noopener') : reveal('WHATSAPP'))}>
         <MessageCircle size={18} /> {t('listing.whatsapp')}
       </button>
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn btn-secondary" onClick={() => open('ENQUIRY')}><Send size={15} /> {t('listing.enquire')}</button>
-        <button className="btn btn-secondary" onClick={() => open('TEST_DRIVE')}><CalendarClock size={15} /> {t('listing.testDrive')}</button>
+        <button disabled={loading} className="btn btn-secondary" onClick={() => open('ENQUIRY')}><Send size={15} /> {t('listing.enquire')}</button>
+        <button disabled={loading} className="btn btn-secondary" onClick={() => open('TEST_DRIVE')}><CalendarClock size={15} /> {t('listing.testDrive')}</button>
       </div>
       {listing.type === 'NEW' && (
-        <button className="btn btn-secondary w-full" onClick={() => open('BEST_OFFER')}>Get the best offer</button>
+        <button disabled={loading} className="btn btn-secondary w-full" onClick={() => open('BEST_OFFER')}>Get the best offer</button>
       )}
       {listing.type === 'USED' && (
-        <button className="btn btn-ghost w-full" onClick={() => open('INSPECTION')}><ClipboardCheck size={15} /> {t('listing.inspection')}</button>
+        <button disabled={loading} className="btn btn-ghost w-full" onClick={() => open('INSPECTION')}><ClipboardCheck size={15} /> {t('listing.inspection')}</button>
       )}
-      <button className="mt-1 flex w-full items-center justify-center gap-1 text-xs text-slate-500 hover:text-red-700" onClick={() => open('REPORT')}>
+      <button disabled={loading} className="mt-1 flex w-full items-center justify-center gap-1 text-xs text-slate-500 hover:text-red-700" onClick={() => open('REPORT')}>
         <Flag size={12} /> {t('listing.report')}
       </button>
       <ErrorNote error={!mode ? err : null} />
