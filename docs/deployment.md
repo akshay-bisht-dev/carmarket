@@ -51,7 +51,7 @@ docker compose --profile search up -d
 
 (the second command also starts OpenSearch). The `migrate` service applies migrations before the API and worker start. To load demo data into the compose database, run the seed from a checkout with `DATABASE_URL=postgresql://carmarket:carmarket@localhost:5432/carmarket?schema=marketplace npm run db:seed`.
 
-Status: the compose file passes `docker compose config`, the compiled API was started with `NODE_ENV=production` and the compose environment (ready check, sign-in and the production guard all verified), and `next build` completes with standalone output. A full `docker compose build` has **not** been run: the build sandbox had no access to the Debian package mirrors. Run it once in CI before relying on the images.
+Status: both images (`api.Dockerfile`, `web.Dockerfile`) build in CI on every push, and the compose file passes `docker compose config`. The compiled API has been run with `NODE_ENV=production` (ready check, sign-in and the production guard verified). A full `docker compose up` of the whole stack has not yet been exercised end to end.
 
 ## AWS reference deployment (ap-south-1, Mumbai)
 
