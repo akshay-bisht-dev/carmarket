@@ -49,9 +49,9 @@ docker compose up -d --build
 docker compose --profile search up -d
 ```
 
-(the second command also starts OpenSearch). The `migrate` service applies migrations before the API and worker start. To load demo data into the compose database, run the seed from a checkout with `DATABASE_URL=postgresql://carmarket:carmarket@localhost:5432/carmarket?schema=marketplace npm run db:seed`.
+(the second command also starts OpenSearch). The `migrate` service applies migrations before the API and worker start. To load demo data into the compose database, run the seed from a checkout (after `npm install`): `DATABASE_URL=postgresql://carmarket:carmarket@localhost:5432/carmarket?schema=marketplace REDIS_URL=redis://localhost:6379 npm run db:seed`. Seeded photos are written to the checkout's `apps/api/storage`, not the container volume, so demo images do not show in the compose stack.
 
-Status: both images (`api.Dockerfile`, `web.Dockerfile`) build in CI on every push, and the compose file passes `docker compose config`. The compiled API has been run with `NODE_ENV=production` (ready check, sign-in and the production guard verified). A full `docker compose up` of the whole stack has not yet been exercised end to end.
+Status: verified in CI on every push. The `compose` job builds both images and starts the whole stack with throwaway production secrets. It seeds the stack and checks that every service is running, the migration finished, the web container serves pages, listings and the sitemap, and production refuses admin APIs without two-factor sign-in.
 
 ## AWS reference deployment (ap-south-1, Mumbai)
 
