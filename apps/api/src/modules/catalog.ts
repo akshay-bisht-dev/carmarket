@@ -263,6 +263,14 @@ const modelBody = z.object({
   isActive: z.boolean().default(true),
 });
 
+adminCatalog.get('/brands', { summary: 'All brands (including inactive)', permission: 'catalog.write' }, () =>
+  prisma.brand.findMany({ include: { _count: { select: { models: true } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+);
+
+adminCatalog.get('/variants', { summary: 'Variants of a generation (including inactive)', permission: 'catalog.write', query: z.object({ generationId: z.uuid() }) }, ({ query }) =>
+  prisma.variant.findMany({ where: { generationId: query.generationId }, orderBy: { name: 'asc' } }),
+);
+
 adminCatalog.get('/models', { summary: 'All models (including inactive)', permission: 'catalog.write', query: z.object({ brandId: z.uuid().optional() }) }, ({ query }) =>
   prisma.model.findMany({
     where: query.brandId ? { brandId: query.brandId } : {},
@@ -350,6 +358,23 @@ adminCatalog.post(
   async ({ body, me, meta }) => {
     const c = await prisma.city.create({ data: { ...body, slug: slugify(body.name) } });
     await audit({ actorId: me.id, action: 'geo.city_create', entityType: 'City', entityId: c.id, after: c, ip: meta.ip });
+    return c;
+  },
+);
+
+adminCatalog.patch(
+  '/cities/:id',
+  {
+    summary: 'Update city',
+    permission: 'catalog.write',
+    params: idParams,
+    body: z.object({ name: z.string().min(2).optional(), nameHi: z.string().nullable().optional(), stateCode: z.string().length(2).optional(), lat: z.number().optional(), lng: z.number().optional(), isPopular: z.boolean().optional() }),
+  },
+  async ({ params, body, me, meta }) => {
+    const before = await prisma.city.findUnique({ where: { id: params.id } });
+    if (!before) throw notFound('City');
+    const c = await prisma.city.update({ where: { id: params.id }, data: body });
+    await audit({ actorId: me.id, action: 'catalog.city_update', entityType: 'City', entityId: c.id, before, after: c, ip: meta.ip });
     return c;
   },
 );

@@ -9,3 +9,4 @@ coverage
 *.log
 apps/web/next-env.d.ts
 storage-test/
+*.tsbuildinfo
