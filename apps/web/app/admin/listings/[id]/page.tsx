@@ -28,7 +28,7 @@ export default function AdminListing({ params }: { params: Promise<{ id: string 
       {l.rejectionReason && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Last decision note: {l.rejectionReason}</p>}
       {l.possibleDuplicates?.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Possible duplicates</strong> (same registration or VIN):
+          <strong>Possible duplicates</strong> (same registration number on another live or pending listing):
           <ul className="mt-1 list-disc pl-5">{l.possibleDuplicates.map((x: any) => <li key={x.id}><Link className="underline" href={`/admin/listings/${x.id}`}>{x.title}</Link> — {x.status}</li>)}</ul>
         </div>
       )}

@@ -1,0 +1,95 @@
+# Full local stack: PostgreSQL + PostGIS, Redis, OpenSearch (optional profile), API, worker, web.
+#   cp infra/docker/compose.env.example .env.compose   # then fill in secrets
+#   docker compose up -d --build
+#   docker compose run --rm migrate                    # apply migrations (also runs automatically on `up`)
+# Web: http://localhost:3000   API: http://localhost:4000/api/docs
+name: carmarket
+
+x-api-env: &api-env
+  env_file: [.env.compose]
+  environment:
+    DATABASE_URL: postgresql://carmarket:${POSTGRES_PASSWORD:-carmarket}@db:5432/carmarket?schema=marketplace
+    REDIS_URL: redis://redis:6379
+    OPENSEARCH_URL: http://opensearch:9200
+    QUEUE_MODE: bullmq
+    STORAGE_DIR: /data/storage
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: carmarket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-carmarket}
+      POSTGRES_DB: carmarket
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carmarket -d carmarket"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  opensearch:
+    image: opensearchproject/opensearch:2.17.1
+    profiles: [search]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: [osdata:/usr/share/opensearch/data]
+
+  migrate:
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
+    image: carmarket-api
+    <<: *api-env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    image: carmarket-api
+    <<: *api-env
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: [storage:/data/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    image: carmarket-api
+    <<: *api-env
+    command: ["node", "dist/worker.js"]
+    volumes: [storage:/data/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+        NEXT_PUBLIC_SITE_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  osdata:
+  storage:

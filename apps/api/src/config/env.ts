@@ -76,6 +76,8 @@ function load(): Env {
     if (env.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHk')) insecure.push('DATA_ENCRYPTION_KEY');
     if (env.OTP_DEV_ECHO) insecure.push('OTP_DEV_ECHO');
     if (env.RAZORPAY_WEBHOOK_SECRET === 'dev-webhook-secret') insecure.push('RAZORPAY_WEBHOOK_SECRET');
+    if (!env.MFA_ENFORCED) insecure.push('MFA_ENFORCED (must be true: privileged users need two-factor sign-in)');
+    if (!env.COOKIE_SECURE) insecure.push('COOKIE_SECURE (must be true behind HTTPS)');
     if (insecure.length) {
       console.error(`Refusing to start in production with development values for: ${insecure.join(', ')}`);
       process.exit(1);

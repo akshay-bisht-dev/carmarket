@@ -1,7 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { sfetch, SITE } from '@/lib/server';
 
-export const revalidate = 3600;
+// Rendered per request (not at build time, when the API may be unreachable); sfetch caches upstream calls.
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [brands, models, cities, dealers, articles] = await Promise.all([

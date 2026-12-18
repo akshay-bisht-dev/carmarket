@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
 import { api, cityId, dealerId, login, otpSignup, PNG, prisma, variantId } from './helpers.js';
 
 const csv = (rows: string[]) =>
@@ -80,6 +81,24 @@ describe('dealer onboarding & inventory', () => {
     const d2 = await rohan.get(`/dealer/inventory/imports/${again.body.id}`, hub);
     expect(d2.body.updatedRows).toBe(1);
     expect(await prisma.listing.count({ where: { dealerId: hub, externalRef: 'IMP-1' } })).toBe(1);
+  });
+
+  it('imports inventory from an Excel workbook', async () => {
+    const rohan = await login('dealer@carmarket.local');
+    const hub = await dealerId('pune-auto-hub');
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Inventory');
+    ws.addRow(['stock_ref', 'type', 'brand', 'model', 'variant', 'year', 'km_driven', 'owners', 'color', 'price', 'branch', 'registration_number', 'stock_count', 'description', 'photo_urls', 'submit']);
+    ws.addRow(['XLS-1', 'USED', 'Hyundai', 'Creta', 'SX IVT', 2022, 18000, 1, 'Grey', 1390000, 'Baner Showroom', 'MH12XL0001', 1, 'From Excel', '', 'false']);
+    const file = Buffer.from(await wb.xlsx.writeBuffer());
+    const r = await api().post('/api/v1/dealer/inventory/import').set('authorization', `Bearer ${rohan.token}`).set('x-dealer-id', hub)
+      .attach('file', file, { filename: 'stock.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    expect(r.status).toBe(202);
+    const done = await rohan.get(`/dealer/inventory/imports/${r.body.id}`, hub);
+    expect(done.body.status).toBe('COMPLETED');
+    expect(done.body.createdRows).toBe(1);
+    expect(done.body.errorRows).toBe(0);
+    expect(await prisma.listing.count({ where: { dealerId: hub, externalRef: 'XLS-1' } })).toBe(1);
   });
 
   it('manages branches, staff and availability', async () => {
