@@ -8,8 +8,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
   schemas  = ["marketplace", "cms"]
+  // The connection URL lives in prisma.config.ts (Prisma 7).
 }
 
 // ───────────────────────────── Enums ─────────────────────────────

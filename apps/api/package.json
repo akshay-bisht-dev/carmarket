@@ -19,14 +19,12 @@
     "docs:db": "tsx scripts/gen-db-docs.ts",
     "postinstall": "node scripts/postinstall.mjs"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
     "@aws-sdk/s3-request-presigner": "^3.1193.0",
     "@opensearch-project/opensearch": "^3.10.0",
-    "@prisma/client": "^6.19.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
     "bullmq": "^6.7.16",
     "cookie-parser": "^1.4.7",
@@ -41,6 +39,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.7",
     "otplib": "^12.0.1",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "qrcode": "^1.5.4",
@@ -55,10 +54,11 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
-    "prisma": "^6.19.3",
+    "prisma": "^7.10.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

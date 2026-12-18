@@ -42,11 +42,10 @@ Not yet in place: automated risk scoring (velocity of listings or enquiries per 
 ## Before go-live checklist
 
 1. External penetration test (OWASP ASVS level 2) covering authentication, dealer scoping (`x-dealer-id` tampering), file uploads, payment flows and admin APIs. **Not yet performed.**
-2. Dependency audit in CI (`npm audit --omit=dev`). Status at the time of writing: `exceljs`'s vulnerable `unzipper` (Zip Slip) and `uuid` were lifted to patched versions with npm `overrides` (XLSX import is covered by a test). Remaining advisories, none of which handle attacker-controlled input at runtime:
-   - `prisma` CLI → `@prisma/config` → `effect`, `deepmerge-ts` (high): used only to run `migrate deploy` with our own config. Fixed in Prisma 7, which is a major upgrade to plan separately.
-   - `next` → bundled `postcss` (high): build-time CSS processing of our own stylesheets. Fixed in Next 16, a major upgrade.
+2. Dependency audit in CI (`npm audit --omit=dev`). After upgrading to Next 16 and Prisma 7, and overriding `exceljs`'s `unzipper` (Zip Slip) and `uuid` to patched versions (XLSX import is covered by a test), what remains handles no attacker-controlled input at runtime:
+   - `prisma` CLI → `@prisma/config` → `effect` 3.20.0 (high, a slow regular expression in its schema validator). Prisma 7.10.1 pins this exact version, and npm cannot override an exact pin cleanly. It only parses our own `prisma.config.ts` when the CLI runs (`generate`, `migrate deploy`). Clears when Prisma ships a patched pin.
    - `exceljs` → `archiver` → `glob` (moderate): used when writing workbooks, with fixed patterns.
-   Upgrade Prisma and Next in a dedicated change after launch-critical work, and re-run the audit.
+   Re-run the audit on every Prisma release.
 3. Rotate all secrets created for staging; confirm `MFA_ENFORCED=true` and `COOKIE_SECURE=true`.
 4. Enable AWS WAF managed rule groups and rate-based rules; GuardDuty; CloudTrail.
 5. Confirm S3 private bucket blocks public access and only the API task role can read it.

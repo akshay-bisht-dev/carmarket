@@ -9,7 +9,7 @@ An automotive marketplace for India: new and used cars, dealer inventory and lea
 | Admin panel | `apps/web` (`/admin/*`) | Approvals, verification, catalogue, leads, payments, moderation, reports |
 | API | `apps/api` | Express 5 modular monolith, `/api/v1`, OpenAPI at `/api/docs` |
 
-**Stack:** Next.js 15 · Node.js + Express 5 · PostgreSQL 16 (Prisma 6) · Redis (cache, rate limits, BullMQ) · optional OpenSearch · S3-compatible storage · Razorpay.
+**Stack:** Next.js 16 · Node.js + Express 5 · PostgreSQL 16 (Prisma 7 with the `pg` driver adapter) · Redis (cache, rate limits, BullMQ) · optional OpenSearch · S3-compatible storage · Razorpay.
 
 ## Quick start (local)
 

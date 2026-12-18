@@ -1,13 +1,14 @@
 /* Development/demo seed. Run: npm run db:seed -- --reset   (wipes all data first) */
 import bcrypt from 'bcryptjs';
-import { PrismaClient, type ListingStatus } from '@prisma/client';
+import { type ListingStatus } from '@prisma/client';
+import { createPrismaClient } from '../src/lib/prisma.js';
 import { CATALOG, CITIES, PERMISSIONS, ROAD_TAX, ROLES, STATES } from './catalog-data.js';
 import { putObject } from '../src/lib/storage.js';
 import { encrypt } from '../src/lib/crypto.js';
 import { creditWallet } from '../src/modules/wallet.js';
 import { invalidate, redis } from '../src/lib/redis.js';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const paise = (r: number) => BigInt(Math.round(r * 100));
 const rand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

@@ -1,3 +1,4 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Prisma } from '@prisma/client';
 
 // Money is stored as BIGINT paise. Car prices stay well under Number.MAX_SAFE_INTEGER,
@@ -7,8 +8,23 @@ import { PrismaClient, Prisma } from '@prisma/client';
   return Number(this);
 };
 
+/**
+ * Prisma 7 talks to PostgreSQL through the `pg` driver adapter. DATABASE_URL keeps the Prisma-style
+ * `?schema=` parameter; it becomes the adapter's default schema (models and raw SQL are schema-qualified anyway).
+ */
+export function createPrismaClient(url = process.env.DATABASE_URL, options: Omit<Prisma.PrismaClientOptions, 'adapter'> = {}) {
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const parsed = new URL(url);
+  const schema = parsed.searchParams.get('schema') ?? undefined;
+  parsed.searchParams.delete('schema');
+  const max = Number(parsed.searchParams.get('connection_limit') ?? process.env.DATABASE_POOL_MAX ?? 10);
+  parsed.searchParams.delete('connection_limit');
+  const adapter = new PrismaPg({ connectionString: parsed.toString(), max }, schema ? { schema } : undefined);
+  return new PrismaClient({ ...options, adapter });
+}
+
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ log: ['warn', 'error'] });
+export const prisma = globalForPrisma.prisma ?? createPrismaClient(process.env.DATABASE_URL, { log: ['warn', 'error'] });
 globalForPrisma.prisma = prisma;
 
 export type Tx = Prisma.TransactionClient;

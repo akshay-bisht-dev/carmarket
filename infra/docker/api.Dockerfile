@@ -15,7 +15,7 @@ FROM deps AS build
 COPY apps/api apps/api
 RUN cd apps/api && npx prisma generate && npm run build
 # Drop dev dependencies but keep the Prisma CLI for `migrate deploy` at release time.
-RUN npm prune --omit=dev -w @carmarket/api && npm i --no-save prisma@6.19.3 -w @carmarket/api && cd apps/api && npx prisma generate
+RUN npm prune --omit=dev -w @carmarket/api && npm i --no-save prisma@7.10.1 -w @carmarket/api && cd apps/api && npx prisma generate
 
 FROM base AS runtime
 ENV NODE_ENV=production PORT=4000 STORAGE_DIR=/data/storage
@@ -24,6 +24,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build /app/apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 WORKDIR /app/apps/api
 USER app
