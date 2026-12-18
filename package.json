@@ -1,0 +1,17 @@
+{
+  "name": "carmarket",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:api": "npm run dev -w @carmarket/api",
+    "dev:web": "npm run dev -w @carmarket/web",
+    "worker": "npm run worker -w @carmarket/api",
+    "db:migrate": "npm run db:migrate -w @carmarket/api",
+    "db:seed": "npm run db:seed -w @carmarket/api",
+    "test": "npm test -w @carmarket/api",
+    "build": "npm run build -w @carmarket/api && npm run build -w @carmarket/web",
+    "typecheck": "npm run typecheck -w @carmarket/api && npm run typecheck -w @carmarket/web"
+  },
+  "engines": { "node": ">=20" }
+}

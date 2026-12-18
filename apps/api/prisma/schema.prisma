@@ -1,0 +1,1657 @@
+// Car Marketplace — database schema
+// Two PostgreSQL schemas: `marketplace` (owned by the API) and `cms` (editorial content).
+// Conventions: UUID primary keys, snake_case tables/columns, money stored as BIGINT paise.
+
+generator client {
+  provider        = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["marketplace", "cms"]
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+
+  @@schema("marketplace")
+}
+
+enum Locale {
+  en
+  hi
+
+  @@schema("marketplace")
+}
+
+enum DealerStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+
+  @@schema("marketplace")
+}
+
+enum DealerMemberRole {
+  OWNER
+  MANAGER
+  SALES
+
+  @@schema("marketplace")
+}
+
+enum ListingType {
+  NEW
+  USED
+
+  @@schema("marketplace")
+}
+
+enum SellerType {
+  DEALER
+  INDIVIDUAL
+
+  @@schema("marketplace")
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  REJECTED
+  SOLD
+  INACTIVE
+  EXPIRED
+
+  @@schema("marketplace")
+}
+
+enum Availability {
+  IN_STOCK
+  RESERVED
+  SOLD
+  ON_ORDER
+
+  @@schema("marketplace")
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  CNG
+  ELECTRIC
+  HYBRID
+  LPG
+
+  @@schema("marketplace")
+}
+
+enum Transmission {
+  MANUAL
+  AUTOMATIC
+  AMT
+  CVT
+  DCT
+
+  @@schema("marketplace")
+}
+
+enum BodyType {
+  HATCHBACK
+  SEDAN
+  SUV
+  MUV
+  COUPE
+  CONVERTIBLE
+  PICKUP
+  VAN
+
+  @@schema("marketplace")
+}
+
+enum PriceKind {
+  VERIFIED
+  ESTIMATE
+
+  @@schema("marketplace")
+}
+
+enum DocumentType {
+  RC
+  INSURANCE
+  PUC
+  ID_PROOF
+  ADDRESS_PROOF
+  GST_CERTIFICATE
+  TRADE_LICENCE
+  PAN
+  OTHER
+
+  @@schema("marketplace")
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("marketplace")
+}
+
+enum LeadType {
+  ENQUIRY
+  BEST_OFFER
+  TEST_DRIVE
+  CALLBACK
+  FINANCE
+  INSURANCE
+
+  @@schema("marketplace")
+}
+
+enum LeadStatus {
+  NEW
+  ASSIGNED
+  ACCEPTED
+  CONTACTED
+  FOLLOW_UP
+  WON
+  LOST
+  UNASSIGNED
+  CLOSED
+
+  @@schema("marketplace")
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  ACCEPTED
+  EXPIRED
+  DECLINED
+  OVERRIDDEN
+  COMPLETED
+  REFUNDED
+
+  @@schema("marketplace")
+}
+
+enum DisputeStatus {
+  OPEN
+  APPROVED
+  REJECTED
+
+  @@schema("marketplace")
+}
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+
+  @@schema("marketplace")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PENDING_PAYMENT
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+
+  @@schema("marketplace")
+}
+
+enum LedgerCurrency {
+  INR
+  CREDIT
+
+  @@schema("marketplace")
+}
+
+enum PaymentPurpose {
+  SUBSCRIPTION
+  LEAD_CREDITS
+  WALLET_TOPUP
+  FEATURED_LISTING
+
+  @@schema("marketplace")
+}
+
+enum PaymentStatus {
+  CREATED
+  CAPTURED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+
+  @@schema("marketplace")
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+
+  @@schema("marketplace")
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+
+  @@schema("marketplace")
+}
+
+enum ReportTarget {
+  LISTING
+  REVIEW
+  DEALER
+  USER
+
+  @@schema("marketplace")
+}
+
+enum ModerationStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+
+  @@schema("marketplace")
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_CUSTOMER
+  RESOLVED
+  CLOSED
+
+  @@schema("marketplace")
+}
+
+enum PartnerType {
+  INSPECTION
+  FINANCE
+  INSURANCE
+
+  @@schema("marketplace")
+}
+
+enum InspectionStatus {
+  REQUESTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+
+  @@schema("marketplace")
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  PUSH
+  IN_APP
+
+  @@schema("marketplace")
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+
+  @@schema("marketplace")
+}
+
+enum PrivacyRequestType {
+  EXPORT
+  DELETE
+  CORRECT
+
+  @@schema("marketplace")
+}
+
+enum PrivacyRequestStatus {
+  RECEIVED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+
+  @@schema("marketplace")
+}
+
+enum ImportStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@schema("marketplace")
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+
+  @@schema("marketplace")
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@schema("cms")
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String?    @unique // stored lower-cased
+  phone           String?    @unique // E.164, e.g. +919876543210
+  name            String?
+  passwordHash    String?    @map("password_hash")
+  googleSub       String?    @unique @map("google_sub")
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  phoneVerifiedAt DateTime?  @map("phone_verified_at")
+  locale          Locale     @default(en)
+  status          UserStatus @default(ACTIVE)
+  mfaEnabled      Boolean    @default(false) @map("mfa_enabled")
+  mfaSecret       String?    @map("mfa_secret") // AES-256-GCM encrypted
+  cityId          String?    @map("city_id") @db.Uuid
+  referralCode    String?    @unique @map("referral_code")
+  lastLoginAt     DateTime?  @map("last_login_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  deletedAt       DateTime?  @map("deleted_at")
+
+  city               City?               @relation(fields: [cityId], references: [id])
+  roles              UserRole[]
+  sessions           Session[]
+  dealerMemberships  DealerMember[]
+  listings           Listing[]           @relation("SellerListings")
+  favourites         Favourite[]
+  savedSearches      SavedSearch[]
+  leads              Lead[]              @relation("CustomerLeads")
+  documents          Document[]
+  modelReviews       ModelReview[]
+  dealerReviews      DealerReview[]
+  reports            Report[]
+  tickets            SupportTicket[]     @relation("TicketCustomer")
+  ticketMessages     TicketMessage[]
+  consents           Consent[]
+  privacyRequests    PrivacyRequest[]
+  notifications      Notification[]
+  pushSubscriptions  PushSubscription[]
+  inspectionBookings InspectionBooking[]
+  partnerEnquiries   PartnerEnquiry[]
+  referralsMade      Referral[]          @relation("Referrer")
+  referredBy         Referral?           @relation("Referred")
+  recentViews        ListingView[]
+  leadActivities     LeadActivity[]
+
+  @@index([status])
+  @@map("users")
+  @@schema("marketplace")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique // e.g. CUSTOMER, ADMIN
+  name        String
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  privileged  Boolean          @default(false) // requires MFA
+  createdAt   DateTime         @default(now()) @map("created_at")
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+  @@schema("marketplace")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique // e.g. listings.approve
+  description String?
+  roles       RolePermission[]
+
+  @@map("permissions")
+  @@schema("marketplace")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+  @@schema("marketplace")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+  @@schema("marketplace")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  ip               String?
+  mfaVerified      Boolean   @default(false) @map("mfa_verified")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+  @@schema("marketplace")
+}
+
+model OtpChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  phone      String
+  purpose    String // LOGIN | VERIFY_PHONE
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([phone, createdAt])
+  @@map("otp_challenges")
+  @@schema("marketplace")
+}
+
+model Consent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  purpose   String // TERMS | PRIVACY | MARKETING_EMAIL | MARKETING_SMS | MARKETING_WHATSAPP | PARTNER_SHARING
+  granted   Boolean
+  version   String
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@map("consents")
+  @@schema("marketplace")
+}
+
+model PrivacyRequest {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @map("user_id") @db.Uuid
+  type        PrivacyRequestType
+  status      PrivacyRequestStatus @default(RECEIVED)
+  details     String?
+  resolution  String?
+  handledById String?              @map("handled_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at")
+  completedAt DateTime?            @map("completed_at")
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("privacy_requests")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Geography ─────────────────────────────
+
+model State {
+  code   String @id // ISO 3166-2:IN subdivision code, e.g. MH
+  name   String
+  nameHi String? @map("name_hi")
+  cities City[]
+  taxRules RoadTaxRule[]
+
+  @@map("states")
+  @@schema("marketplace")
+}
+
+model City {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  nameHi    String?   @map("name_hi")
+  slug      String    @unique
+  stateCode String    @map("state_code")
+  lat       Float
+  lng       Float
+  isPopular Boolean   @default(false) @map("is_popular")
+  state     State     @relation(fields: [stateCode], references: [code])
+  pincodes  Pincode[]
+  listings  Listing[]
+  branches  DealerBranch[]
+  users     User[]
+  prices    CityPrice[]
+  leads     Lead[]
+
+  @@index([stateCode])
+  @@map("cities")
+  @@schema("marketplace")
+}
+
+model Pincode {
+  code   String @id // 6 digits
+  cityId String @map("city_id") @db.Uuid
+  area   String?
+  lat    Float
+  lng    Float
+  city   City   @relation(fields: [cityId], references: [id])
+
+  @@index([cityId])
+  @@map("pincodes")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Vehicle catalogue ─────────────────────────────
+
+model Brand {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  logoUrl   String?  @map("logo_url")
+  country   String?
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  models    Model[]
+  campaigns AdCampaign[]
+
+  @@map("brands")
+  @@schema("marketplace")
+}
+
+model Model {
+  id          String       @id @default(uuid()) @db.Uuid
+  brandId     String       @map("brand_id") @db.Uuid
+  name        String
+  slug        String
+  bodyType    BodyType     @map("body_type")
+  description String?
+  imageUrl    String?      @map("image_url")
+  isActive    Boolean      @default(true) @map("is_active")
+  launchedAt  DateTime?    @map("launched_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  brand       Brand        @relation(fields: [brandId], references: [id])
+  generations Generation[]
+  reviews     ModelReview[]
+  leads       Lead[]
+  offers      DealerOffer[]
+
+  @@unique([brandId, slug])
+  @@index([bodyType])
+  @@map("models")
+  @@schema("marketplace")
+}
+
+model Generation {
+  id        String    @id @default(uuid()) @db.Uuid
+  modelId   String    @map("model_id") @db.Uuid
+  name      String // e.g. "2nd Gen (2020–present)"
+  startYear Int       @map("start_year")
+  endYear   Int?      @map("end_year")
+  model     Model     @relation(fields: [modelId], references: [id])
+  variants  Variant[]
+
+  @@unique([modelId, name])
+  @@map("generations")
+  @@schema("marketplace")
+}
+
+model Variant {
+  id               String        @id @default(uuid()) @db.Uuid
+  generationId     String        @map("generation_id") @db.Uuid
+  name             String
+  slug             String
+  fuel             FuelType
+  transmission     Transmission
+  engineCc         Int?          @map("engine_cc")
+  batteryKwh       Float?        @map("battery_kwh")
+  powerBhp         Float?        @map("power_bhp")
+  torqueNm         Float?        @map("torque_nm")
+  seating          Int
+  mileageKmpl      Float?        @map("mileage_kmpl")
+  rangeKm          Int?          @map("range_km")
+  exShowroomPaise  BigInt?       @map("ex_showroom_paise") // national reference price
+  specs            Json          @default("{}") // grouped spec sheet: { "Dimensions": { "Length (mm)": 4300 } }
+  features         String[]      @default([])
+  isActive         Boolean       @default(true) @map("is_active")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  generation       Generation    @relation(fields: [generationId], references: [id])
+  listings         Listing[]
+  cityPrices       CityPrice[]
+  offers           DealerOffer[]
+
+  @@unique([generationId, slug])
+  @@index([fuel, transmission])
+  @@map("variants")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Dealers ─────────────────────────────
+
+model Dealer {
+  id              String         @id @default(uuid()) @db.Uuid
+  legalName       String         @map("legal_name")
+  displayName     String         @map("display_name")
+  slug            String         @unique
+  gstin           String?        @unique
+  pan             String?
+  stateCode       String         @map("state_code") // place of supply for GST
+  email           String?
+  phone           String
+  whatsapp        String?
+  website         String?
+  description     String?
+  logoUrl         String?        @map("logo_url")
+  brandsSold      String[]       @default([]) @map("brands_sold") // brand slugs for authorised dealers
+  status          DealerStatus   @default(PENDING)
+  verifiedAt      DateTime?      @map("verified_at")
+  verifiedById    String?        @map("verified_by_id") @db.Uuid
+  rejectionReason String?        @map("rejection_reason")
+  ratingAvg       Float          @default(0) @map("rating_avg")
+  ratingCount     Int            @default(0) @map("rating_count")
+  acceptsLeads    Boolean        @default(true) @map("accepts_leads")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  branches        DealerBranch[]
+  members         DealerMember[]
+  listings        Listing[]
+  documents       Document[]
+  leadAssignments LeadAssignment[]
+  currentLeads    Lead[]         @relation("CurrentDealer")
+  subscriptions   Subscription[]
+  wallet          Wallet?
+  payments        Payment[]
+  invoices        Invoice[]
+  reviews         DealerReview[]
+  offers          DealerOffer[]
+  imports         InventoryImport[]
+  disputes        LeadDispute[]
+  campaigns       AdCampaign[]
+  performance     DealerPerformance?
+
+  @@index([status])
+  @@map("dealers")
+  @@schema("marketplace")
+}
+
+model DealerBranch {
+  id        String    @id @default(uuid()) @db.Uuid
+  dealerId  String    @map("dealer_id") @db.Uuid
+  name      String
+  address   String
+  cityId    String    @map("city_id") @db.Uuid
+  pincode   String
+  lat       Float
+  lng       Float
+  phone     String?
+  whatsapp  String?
+  hours     String?
+  isPrimary Boolean   @default(false) @map("is_primary")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  dealer    Dealer    @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+  city      City      @relation(fields: [cityId], references: [id])
+  listings  Listing[]
+  members   DealerMember[]
+
+  @@index([cityId])
+  @@index([dealerId])
+  @@map("dealer_branches")
+  @@schema("marketplace")
+}
+
+model DealerMember {
+  id        String           @id @default(uuid()) @db.Uuid
+  dealerId  String           @map("dealer_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      DealerMemberRole
+  branchId  String?          @map("branch_id") @db.Uuid // restrict to a branch (null = all branches)
+  // fine-grained staff permissions, e.g. ["inventory.write","leads.read"]
+  permissions String[]       @default([])
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at")
+  dealer    Dealer           @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch    DealerBranch?    @relation(fields: [branchId], references: [id])
+
+  @@unique([dealerId, userId])
+  @@index([userId])
+  @@map("dealer_members")
+  @@schema("marketplace")
+}
+
+model DealerPerformance {
+  dealerId            String   @id @map("dealer_id") @db.Uuid
+  leadsAssigned       Int      @default(0) @map("leads_assigned")
+  leadsAccepted       Int      @default(0) @map("leads_accepted")
+  leadsExpired        Int      @default(0) @map("leads_expired")
+  leadsWon            Int      @default(0) @map("leads_won")
+  avgResponseSeconds  Int      @default(0) @map("avg_response_seconds")
+  score               Float    @default(50) // 0–100, used by the assignment engine
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  dealer              Dealer   @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+
+  @@map("dealer_performance")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Documents (private storage) ─────────────────────────────
+
+model Document {
+  id           String         @id @default(uuid()) @db.Uuid
+  ownerId      String         @map("owner_id") @db.Uuid
+  dealerId     String?        @map("dealer_id") @db.Uuid
+  listingId    String?        @map("listing_id") @db.Uuid
+  type         DocumentType
+  storageKey   String         @unique @map("storage_key") // object key in the private bucket, never a public URL
+  originalName String         @map("original_name")
+  mimeType     String         @map("mime_type")
+  sizeBytes    Int            @map("size_bytes")
+  sha256       String
+  status       DocumentStatus @default(PENDING)
+  reviewedById String?        @map("reviewed_by_id") @db.Uuid
+  reviewNote   String?        @map("review_note")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  owner        User           @relation(fields: [ownerId], references: [id])
+  dealer       Dealer?        @relation(fields: [dealerId], references: [id])
+  listing      Listing?       @relation(fields: [listingId], references: [id])
+
+  @@index([dealerId])
+  @@index([listingId])
+  @@map("documents")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Listings & inventory ─────────────────────────────
+
+model Listing {
+  id               String        @id @default(uuid()) @db.Uuid
+  slug             String        @unique
+  type             ListingType
+  sellerType       SellerType    @map("seller_type")
+  dealerId         String?       @map("dealer_id") @db.Uuid
+  branchId         String?       @map("branch_id") @db.Uuid
+  sellerUserId     String?       @map("seller_user_id") @db.Uuid
+  variantId        String        @map("variant_id") @db.Uuid
+  // denormalised from the catalogue for fast filtering/facets (kept in sync by the listing service)
+  brandId          String        @map("brand_id") @db.Uuid
+  modelId          String        @map("model_id") @db.Uuid
+  fuel             FuelType
+  transmission     Transmission
+  bodyType         BodyType      @map("body_type")
+  title            String
+  description      String?
+  year             Int
+  kmDriven         Int           @default(0) @map("km_driven")
+  ownerCount       Int           @default(0) @map("owner_count")
+  color            String?
+  registrationState String?      @map("registration_state")
+  registrationNumber String?     @map("registration_number") // private — never exposed publicly
+  vin              String?       // private
+  insuranceValidTill DateTime?   @map("insurance_valid_till")
+  pricePaise       BigInt        @map("price_paise")
+  priceKind        PriceKind     @default(VERIFIED) @map("price_kind")
+  negotiable       Boolean       @default(true)
+  stockCount       Int           @default(1) @map("stock_count")
+  cityId           String        @map("city_id") @db.Uuid
+  pincode          String?
+  lat              Float
+  lng              Float
+  status           ListingStatus @default(DRAFT)
+  availability     Availability  @default(IN_STOCK)
+  rejectionReason  String?       @map("rejection_reason")
+  approvedById     String?       @map("approved_by_id") @db.Uuid
+  approvedAt       DateTime?     @map("approved_at")
+  publishedAt      DateTime?     @map("published_at")
+  expiresAt        DateTime?     @map("expires_at")
+  featuredUntil    DateTime?     @map("featured_until")
+  viewCount        Int           @default(0) @map("view_count")
+  externalRef      String?       @map("external_ref") // dealer stock number from imports
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  dealer       Dealer?          @relation(fields: [dealerId], references: [id])
+  branch       DealerBranch?    @relation(fields: [branchId], references: [id])
+  seller       User?            @relation("SellerListings", fields: [sellerUserId], references: [id])
+  variant      Variant          @relation(fields: [variantId], references: [id])
+  city         City             @relation(fields: [cityId], references: [id])
+  photos       ListingPhoto[]
+  documents    Document[]
+  statusHistory ListingStatusHistory[]
+  priceHistory ListingPriceHistory[]
+  favourites   Favourite[]
+  leads        Lead[]
+  inspections  InspectionBooking[]
+  views        ListingView[]
+
+  @@unique([dealerId, externalRef])
+  @@index([status, type, cityId])
+  @@index([variantId])
+  @@index([brandId, modelId])
+  @@index([fuel, transmission, bodyType])
+  @@index([pricePaise])
+  @@index([sellerUserId])
+  @@index([lat, lng])
+  @@map("listings")
+  @@schema("marketplace")
+}
+
+model ListingPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  url       String
+  caption   String?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_photos")
+  @@schema("marketplace")
+}
+
+model ListingStatusHistory {
+  id         String         @id @default(uuid()) @db.Uuid
+  listingId  String         @map("listing_id") @db.Uuid
+  fromStatus ListingStatus? @map("from_status")
+  toStatus   ListingStatus  @map("to_status")
+  actorId    String?        @map("actor_id") @db.Uuid
+  note       String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  listing    Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+  @@map("listing_status_history")
+  @@schema("marketplace")
+}
+
+model ListingPriceHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  listingId  String   @map("listing_id") @db.Uuid
+  pricePaise BigInt   @map("price_paise")
+  priceKind  PriceKind @map("price_kind")
+  createdAt  DateTime @default(now()) @map("created_at")
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+  @@map("listing_price_history")
+  @@schema("marketplace")
+}
+
+model ListingView {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("listing_views")
+  @@schema("marketplace")
+}
+
+model InventoryImport {
+  id          String       @id @default(uuid()) @db.Uuid
+  dealerId    String       @map("dealer_id") @db.Uuid
+  uploadedById String      @map("uploaded_by_id") @db.Uuid
+  fileName    String       @map("file_name")
+  status      ImportStatus @default(QUEUED)
+  totalRows   Int          @default(0) @map("total_rows")
+  createdRows Int          @default(0) @map("created_rows")
+  updatedRows Int          @default(0) @map("updated_rows")
+  errorRows   Int          @default(0) @map("error_rows")
+  errors      Json         @default("[]")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  completedAt DateTime?    @map("completed_at")
+  dealer      Dealer       @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+
+  @@index([dealerId, createdAt])
+  @@map("inventory_imports")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Customer engagement ─────────────────────────────
+
+model Favourite {
+  userId    String   @map("user_id") @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@map("favourites")
+  @@schema("marketplace")
+}
+
+model SavedSearch {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  name           String
+  query          Json // normalised search filters
+  notify         Boolean   @default(true)
+  lastNotifiedAt DateTime? @map("last_notified_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("saved_searches")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Leads ─────────────────────────────
+
+model Lead {
+  id             String     @id @default(uuid()) @db.Uuid
+  type           LeadType
+  status         LeadStatus @default(NEW)
+  customerId     String     @map("customer_id") @db.Uuid
+  listingId      String?    @map("listing_id") @db.Uuid
+  modelId        String?    @map("model_id") @db.Uuid
+  cityId         String?    @map("city_id") @db.Uuid
+  currentDealerId String?   @map("current_dealer_id") @db.Uuid
+  sellerUserId   String?    @map("seller_user_id") @db.Uuid // for individual-seller listings
+  name           String
+  phone          String
+  email          String?
+  message        String?
+  preferredAt    DateTime?  @map("preferred_at") // test drive slot
+  source         String     @default("web")
+  assignmentAttempts Int    @default(0) @map("assignment_attempts")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+  customer       User       @relation("CustomerLeads", fields: [customerId], references: [id])
+  listing        Listing?   @relation(fields: [listingId], references: [id])
+  model          Model?     @relation(fields: [modelId], references: [id])
+  city           City?      @relation(fields: [cityId], references: [id])
+  currentDealer  Dealer?    @relation("CurrentDealer", fields: [currentDealerId], references: [id])
+  assignments    LeadAssignment[]
+  activities     LeadActivity[]
+  disputes       LeadDispute[]
+
+  @@index([customerId, createdAt])
+  @@index([currentDealerId, status])
+  @@index([status, createdAt])
+  @@map("leads")
+  @@schema("marketplace")
+}
+
+// Business rule 5: at most one ACTIVE/ACCEPTED assignment per lead — enforced by a
+// partial unique index created in a raw SQL migration (uq_lead_active_assignment).
+model LeadAssignment {
+  id           String           @id @default(uuid()) @db.Uuid
+  leadId       String           @map("lead_id") @db.Uuid
+  dealerId     String           @map("dealer_id") @db.Uuid
+  status       AssignmentStatus @default(ACTIVE)
+  assignedById String?          @map("assigned_by_id") @db.Uuid // null = automatic
+  reason       String?
+  creditsCharged Int            @default(0) @map("credits_charged")
+  assignedAt   DateTime         @default(now()) @map("assigned_at")
+  respondBy    DateTime         @map("respond_by")
+  acceptedAt   DateTime?        @map("accepted_at")
+  contactedAt  DateTime?        @map("contacted_at")
+  endedAt      DateTime?        @map("ended_at")
+  lead         Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  dealer       Dealer           @relation(fields: [dealerId], references: [id])
+
+  @@index([leadId])
+  @@index([dealerId, status])
+  @@index([status, respondBy])
+  @@map("lead_assignments")
+  @@schema("marketplace")
+}
+
+model LeadActivity {
+  id        String    @id @default(uuid()) @db.Uuid
+  leadId    String    @map("lead_id") @db.Uuid
+  actorId   String?   @map("actor_id") @db.Uuid
+  type      String // NOTE | CALL | WHATSAPP | FOLLOW_UP | STATUS | SYSTEM
+  note      String?
+  dueAt     DateTime? @map("due_at")
+  doneAt    DateTime? @map("done_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id])
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+  @@schema("marketplace")
+}
+
+model LeadDispute {
+  id            String        @id @default(uuid()) @db.Uuid
+  leadId        String        @map("lead_id") @db.Uuid
+  dealerId      String        @map("dealer_id") @db.Uuid
+  reason        String // INVALID_CONTACT | DUPLICATE | SPAM | OUT_OF_AREA | OTHER
+  details       String?
+  status        DisputeStatus @default(OPEN)
+  resolution    String?
+  refundCredits Int           @default(0) @map("refund_credits")
+  resolvedById  String?       @map("resolved_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at")
+  resolvedAt    DateTime?     @map("resolved_at")
+  lead          Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  dealer        Dealer        @relation(fields: [dealerId], references: [id])
+
+  @@unique([leadId, dealerId])
+  @@map("lead_disputes")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Subscriptions, wallet & payments ─────────────────────────────
+
+model Plan {
+  id                  String          @id @default(uuid()) @db.Uuid
+  code                String          @unique
+  name                String
+  tier                Int             @default(0) // 0 = free
+  interval            BillingInterval
+  pricePaise          BigInt          @map("price_paise") // excl. GST
+  leadCreditsPerCycle Int             @map("lead_credits_per_cycle")
+  maxListings         Int             @map("max_listings")
+  maxStaff            Int             @map("max_staff")
+  featuredSlots       Int             @default(0) @map("featured_slots")
+  features            String[]        @default([])
+  isActive            Boolean         @default(true) @map("is_active")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  subscriptions       Subscription[]
+
+  @@map("plans")
+  @@schema("marketplace")
+}
+
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  dealerId           String             @map("dealer_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  status             SubscriptionStatus
+  currentPeriodStart DateTime           @map("current_period_start")
+  currentPeriodEnd   DateTime           @map("current_period_end")
+  autoRenew          Boolean            @default(true) @map("auto_renew")
+  cancelledAt        DateTime?          @map("cancelled_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  dealer             Dealer             @relation(fields: [dealerId], references: [id])
+  plan               Plan               @relation(fields: [planId], references: [id])
+  payments           Payment[]
+
+  @@index([dealerId, status])
+  @@map("subscriptions")
+  @@schema("marketplace")
+}
+
+model Wallet {
+  id             String        @id @default(uuid()) @db.Uuid
+  dealerId       String        @unique @map("dealer_id") @db.Uuid
+  // cached balances, always updated in the same transaction as the ledger insert
+  balancePaise   BigInt        @default(0) @map("balance_paise")
+  leadCredits    Int           @default(0) @map("lead_credits")
+  version        Int           @default(0) // optimistic concurrency
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  dealer         Dealer        @relation(fields: [dealerId], references: [id])
+  entries        LedgerEntry[]
+
+  @@map("wallets")
+  @@schema("marketplace")
+}
+
+// Immutable — UPDATE/DELETE are blocked by a database trigger.
+model LedgerEntry {
+  id            String         @id @default(uuid()) @db.Uuid
+  walletId      String         @map("wallet_id") @db.Uuid
+  currency      LedgerCurrency
+  amount        BigInt // signed: paise for INR, count for CREDIT
+  balanceAfter  BigInt         @map("balance_after")
+  type          String // TOPUP | PLAN_CREDITS | LEAD_CHARGE | LEAD_REFUND | CREDIT_PURCHASE | FEATURED_CHARGE | ADJUSTMENT | REFUND
+  referenceType String?        @map("reference_type")
+  referenceId   String?        @map("reference_id")
+  description   String?
+  actorId       String?        @map("actor_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at")
+  wallet        Wallet         @relation(fields: [walletId], references: [id])
+
+  @@index([walletId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("ledger_entries")
+  @@schema("marketplace")
+}
+
+model CreditPack {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  credits    Int
+  pricePaise BigInt   @map("price_paise") // excl. GST
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("credit_packs")
+  @@schema("marketplace")
+}
+
+model Payment {
+  id                String         @id @default(uuid()) @db.Uuid
+  dealerId          String         @map("dealer_id") @db.Uuid
+  subscriptionId    String?        @map("subscription_id") @db.Uuid
+  purpose           PaymentPurpose
+  provider          String // razorpay | mock
+  providerOrderId   String         @unique @map("provider_order_id")
+  providerPaymentId String?        @unique @map("provider_payment_id")
+  amountPaise       BigInt         @map("amount_paise") // taxable value
+  taxPaise          BigInt         @map("tax_paise")
+  totalPaise        BigInt         @map("total_paise")
+  refundedPaise     BigInt         @default(0) @map("refunded_paise")
+  status            PaymentStatus  @default(CREATED)
+  metadata          Json           @default("{}")
+  failureReason     String?        @map("failure_reason")
+  createdById       String?        @map("created_by_id") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at")
+  capturedAt        DateTime?      @map("captured_at")
+  dealer            Dealer         @relation(fields: [dealerId], references: [id])
+  subscription      Subscription?  @relation(fields: [subscriptionId], references: [id])
+  refunds           Refund[]
+  invoice           Invoice?
+
+  @@index([dealerId, createdAt])
+  @@map("payments")
+  @@schema("marketplace")
+}
+
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  paymentId        String       @map("payment_id") @db.Uuid
+  amountPaise      BigInt       @map("amount_paise")
+  reason           String
+  status           RefundStatus @default(PENDING)
+  providerRefundId String?      @map("provider_refund_id")
+  createdById      String?      @map("created_by_id") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at")
+  processedAt      DateTime?    @map("processed_at")
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+
+  @@map("refunds")
+  @@schema("marketplace")
+}
+
+model Invoice {
+  id             String   @id @default(uuid()) @db.Uuid
+  number         String   @unique // e.g. CM/2026-27/000123
+  paymentId      String   @unique @map("payment_id") @db.Uuid
+  dealerId       String   @map("dealer_id") @db.Uuid
+  billedName     String   @map("billed_name")
+  billedGstin    String?  @map("billed_gstin")
+  placeOfSupply  String   @map("place_of_supply") // state code
+  sacCode        String   @default("998439") @map("sac_code")
+  lines          Json // [{ description, quantity, unitPaise, amountPaise }]
+  taxablePaise   BigInt   @map("taxable_paise")
+  cgstPaise      BigInt   @map("cgst_paise")
+  sgstPaise      BigInt   @map("sgst_paise")
+  igstPaise      BigInt   @map("igst_paise")
+  totalPaise     BigInt   @map("total_paise")
+  issuedAt       DateTime @default(now()) @map("issued_at")
+  payment        Payment  @relation(fields: [paymentId], references: [id])
+  dealer         Dealer   @relation(fields: [dealerId], references: [id])
+
+  @@index([dealerId, issuedAt])
+  @@map("invoices")
+  @@schema("marketplace")
+}
+
+model InvoiceSequence {
+  financialYear String @id @map("financial_year") // e.g. 2026-27
+  lastNumber    Int    @default(0) @map("last_number")
+
+  @@map("invoice_sequences")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Pricing ─────────────────────────────
+
+// City-wise reference prices with history (effectiveFrom/effectiveTo).
+model CityPrice {
+  id               String    @id @default(uuid()) @db.Uuid
+  variantId        String    @map("variant_id") @db.Uuid
+  cityId           String    @map("city_id") @db.Uuid
+  exShowroomPaise  BigInt    @map("ex_showroom_paise")
+  kind             PriceKind @default(ESTIMATE)
+  source           String? // OEM price list, dealer quote, …
+  effectiveFrom    DateTime  @default(now()) @map("effective_from")
+  effectiveTo      DateTime? @map("effective_to")
+  createdById      String?   @map("created_by_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+  variant          Variant   @relation(fields: [variantId], references: [id])
+  city             City      @relation(fields: [cityId], references: [id])
+
+  @@index([variantId, cityId, effectiveFrom])
+  @@map("city_prices")
+  @@schema("marketplace")
+}
+
+model RoadTaxRule {
+  id           String    @id @default(uuid()) @db.Uuid
+  stateCode    String    @map("state_code")
+  fuel         FuelType?
+  minPricePaise BigInt   @default(0) @map("min_price_paise")
+  maxPricePaise BigInt?  @map("max_price_paise")
+  ratePercent  Float     @map("rate_percent")
+  flatFeePaise BigInt    @default(0) @map("flat_fee_paise") // registration, smart card, etc.
+  state        State     @relation(fields: [stateCode], references: [code])
+
+  @@index([stateCode])
+  @@map("road_tax_rules")
+  @@schema("marketplace")
+}
+
+model DealerOffer {
+  id            String    @id @default(uuid()) @db.Uuid
+  dealerId      String    @map("dealer_id") @db.Uuid
+  modelId       String?   @map("model_id") @db.Uuid
+  variantId     String?   @map("variant_id") @db.Uuid
+  title         String
+  description   String?
+  discountPaise BigInt    @map("discount_paise")
+  validFrom     DateTime  @map("valid_from")
+  validTo       DateTime  @map("valid_to")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  dealer        Dealer    @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+  model         Model?    @relation(fields: [modelId], references: [id])
+  variant       Variant?  @relation(fields: [variantId], references: [id])
+
+  @@index([modelId, validTo])
+  @@map("dealer_offers")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Reviews, moderation & support ─────────────────────────────
+
+// Business rule 7: one review per customer per car model.
+model ModelReview {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  modelId   String       @map("model_id") @db.Uuid
+  rating    Int // 1–5
+  title     String
+  body      String
+  ownership String? // OWNER | TEST_DRIVE | RENTAL
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  user      User         @relation(fields: [userId], references: [id])
+  model     Model        @relation(fields: [modelId], references: [id])
+
+  @@unique([userId, modelId])
+  @@index([modelId, status])
+  @@map("model_reviews")
+  @@schema("marketplace")
+}
+
+model DealerReview {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  dealerId   String       @map("dealer_id") @db.Uuid
+  rating     Int
+  body       String?
+  dealerReply String?     @map("dealer_reply")
+  status     ReviewStatus @default(PENDING)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  user       User         @relation(fields: [userId], references: [id])
+  dealer     Dealer       @relation(fields: [dealerId], references: [id])
+
+  @@unique([userId, dealerId])
+  @@index([dealerId, status])
+  @@map("dealer_reviews")
+  @@schema("marketplace")
+}
+
+model Report {
+  id          String           @id @default(uuid()) @db.Uuid
+  reporterId  String           @map("reporter_id") @db.Uuid
+  targetType  ReportTarget     @map("target_type")
+  targetId    String           @map("target_id") @db.Uuid
+  reason      String // FRAUD | WRONG_INFO | SOLD | SPAM | OFFENSIVE | OTHER
+  details     String?
+  status      ModerationStatus @default(OPEN)
+  resolution  String?
+  handledById String?          @map("handled_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at")
+  resolvedAt  DateTime?        @map("resolved_at")
+  reporter    User             @relation(fields: [reporterId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("reports")
+  @@schema("marketplace")
+}
+
+model SupportTicket {
+  id           String          @id @default(uuid()) @db.Uuid
+  customerId   String          @map("customer_id") @db.Uuid
+  subject      String
+  category     String // ACCOUNT | LISTING | DEALER | PAYMENT | OTHER
+  status       TicketStatus    @default(OPEN)
+  priority     String          @default("NORMAL")
+  assignedToId String?         @map("assigned_to_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  customer     User            @relation("TicketCustomer", fields: [customerId], references: [id])
+  messages     TicketMessage[]
+
+  @@index([status, createdAt])
+  @@map("support_tickets")
+  @@schema("marketplace")
+}
+
+model TicketMessage {
+  id         String        @id @default(uuid()) @db.Uuid
+  ticketId   String        @map("ticket_id") @db.Uuid
+  authorId   String        @map("author_id") @db.Uuid
+  body       String
+  isStaff    Boolean       @default(false) @map("is_staff")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author     User          @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Service partners (inspection, finance, insurance) ─────────────────────────────
+
+model ServicePartner {
+  id          String              @id @default(uuid()) @db.Uuid
+  type        PartnerType
+  name        String
+  slug        String              @unique
+  logoUrl     String?             @map("logo_url")
+  email       String?
+  phone       String?
+  cityIds     String[]            @default([]) @map("city_ids") // empty = nationwide
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  offers      PartnerOffer[]
+  enquiries   PartnerEnquiry[]
+  inspections InspectionBooking[]
+
+  @@map("service_partners")
+  @@schema("marketplace")
+}
+
+model PartnerOffer {
+  id                 String         @id @default(uuid()) @db.Uuid
+  partnerId          String         @map("partner_id") @db.Uuid
+  title              String
+  interestRateMin    Float?         @map("interest_rate_min") // finance, % p.a.
+  interestRateMax    Float?         @map("interest_rate_max")
+  maxTenureMonths    Int?           @map("max_tenure_months")
+  maxLtvPercent      Float?         @map("max_ltv_percent")
+  processingFeePercent Float?       @map("processing_fee_percent")
+  premiumFromPaise   BigInt?        @map("premium_from_paise") // insurance
+  coverType          String?        @map("cover_type") // COMPREHENSIVE | THIRD_PARTY | ZERO_DEP
+  highlights         String[]       @default([])
+  isActive           Boolean        @default(true) @map("is_active")
+  partner            ServicePartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@map("partner_offers")
+  @@schema("marketplace")
+}
+
+model PartnerEnquiry {
+  id         String          @id @default(uuid()) @db.Uuid
+  type       PartnerType
+  userId     String          @map("user_id") @db.Uuid
+  partnerId  String?         @map("partner_id") @db.Uuid
+  listingId  String?         @map("listing_id") @db.Uuid
+  details    Json // loan amount, income, etc.
+  status     String          @default("NEW")
+  consentAt  DateTime        @map("consent_at") // explicit consent to share with partner
+  createdAt  DateTime        @default(now()) @map("created_at")
+  user       User            @relation(fields: [userId], references: [id])
+  partner    ServicePartner? @relation(fields: [partnerId], references: [id])
+
+  @@index([type, status])
+  @@map("partner_enquiries")
+  @@schema("marketplace")
+}
+
+model InspectionBooking {
+  id          String            @id @default(uuid()) @db.Uuid
+  listingId   String            @map("listing_id") @db.Uuid
+  customerId  String            @map("customer_id") @db.Uuid
+  partnerId   String?           @map("partner_id") @db.Uuid
+  slotAt      DateTime          @map("slot_at")
+  address     String
+  status      InspectionStatus  @default(REQUESTED)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  listing     Listing           @relation(fields: [listingId], references: [id])
+  customer    User              @relation(fields: [customerId], references: [id])
+  partner     ServicePartner?   @relation(fields: [partnerId], references: [id])
+  report      InspectionReport?
+
+  @@index([listingId])
+  @@map("inspection_bookings")
+  @@schema("marketplace")
+}
+
+model InspectionReport {
+  id          String            @id @default(uuid()) @db.Uuid
+  bookingId   String            @unique @map("booking_id") @db.Uuid
+  inspectorName String          @map("inspector_name")
+  overallScore Int              @map("overall_score") // 0–100
+  checklist   Json // [{ section, item, condition: GOOD|FAIR|POOR, note }]
+  summary     String
+  photos      String[]          @default([])
+  isPublished Boolean           @default(false) @map("is_published")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  booking     InspectionBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("inspection_reports")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Advertising ─────────────────────────────
+
+model AdCampaign {
+  id          String         @id @default(uuid()) @db.Uuid
+  dealerId    String?        @map("dealer_id") @db.Uuid
+  brandId     String?        @map("brand_id") @db.Uuid
+  name        String
+  placement   String // HOME_BANNER | SEARCH_TOP | MODEL_PAGE
+  imageUrl    String         @map("image_url")
+  targetUrl   String         @map("target_url")
+  cityIds     String[]       @default([]) @map("city_ids")
+  budgetPaise BigInt         @default(0) @map("budget_paise")
+  impressions Int            @default(0)
+  clicks      Int            @default(0)
+  status      CampaignStatus @default(DRAFT)
+  startsAt    DateTime       @map("starts_at")
+  endsAt      DateTime       @map("ends_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  dealer      Dealer?        @relation(fields: [dealerId], references: [id])
+  brand       Brand?         @relation(fields: [brandId], references: [id])
+
+  @@index([placement, status])
+  @@map("ad_campaigns")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Notifications, growth & analytics ─────────────────────────────
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  channel   NotificationChannel
+  template  String
+  title     String
+  body      String
+  data      Json                @default("{}")
+  status    NotificationStatus  @default(QUEUED)
+  error     String?
+  readAt    DateTime?           @map("read_at")
+  sentAt    DateTime?           @map("sent_at")
+  createdAt DateTime            @default(now()) @map("created_at")
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channel, createdAt])
+  @@index([status])
+  @@map("notifications")
+  @@schema("marketplace")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+  @@schema("marketplace")
+}
+
+model Referral {
+  id             String    @id @default(uuid()) @db.Uuid
+  referrerId     String    @map("referrer_id") @db.Uuid
+  referredUserId String    @unique @map("referred_user_id") @db.Uuid
+  rewardStatus   String    @default("PENDING") @map("reward_status") // PENDING | QUALIFIED | PAID
+  qualifiedAt    DateTime? @map("qualified_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  referrer       User      @relation("Referrer", fields: [referrerId], references: [id])
+  referredUser   User      @relation("Referred", fields: [referredUserId], references: [id])
+
+  @@map("referrals")
+  @@schema("marketplace")
+}
+
+model AnalyticsEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  userId     String?  @map("user_id") @db.Uuid
+  anonId     String?  @map("anon_id")
+  properties Json     @default("{}")
+  path       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([name, createdAt])
+  @@map("analytics_events")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Administration ─────────────────────────────
+
+// Immutable — UPDATE/DELETE are blocked by a database trigger.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String // e.g. listing.approve
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+  @@schema("marketplace")
+}
+
+model Setting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── CMS (schema: cms) ─────────────────────────────
+
+model CmsPage {
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String
+  locale         String        @default("en")
+  title          String
+  body           String // Markdown
+  seoTitle       String?       @map("seo_title")
+  seoDescription String?       @map("seo_description")
+  status         ContentStatus @default(DRAFT)
+  publishedAt    DateTime?     @map("published_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  @@unique([slug, locale])
+  @@map("pages")
+  @@schema("cms")
+}
+
+model CmsArticle {
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String
+  locale         String        @default("en")
+  title          String
+  excerpt        String?
+  body           String
+  coverUrl       String?       @map("cover_url")
+  tags           String[]      @default([])
+  authorName     String?       @map("author_name")
+  status         ContentStatus @default(DRAFT)
+  publishedAt    DateTime?     @map("published_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@unique([slug, locale])
+  @@index([status, publishedAt])
+  @@map("articles")
+  @@schema("cms")
+}
+
+model CmsBanner {
+  id        String        @id @default(uuid()) @db.Uuid
+  placement String // HOME_HERO | HOME_STRIP
+  locale    String        @default("en")
+  title     String
+  subtitle  String?
+  imageUrl  String?       @map("image_url")
+  ctaLabel  String?       @map("cta_label")
+  ctaUrl    String?       @map("cta_url")
+  sortOrder Int           @default(0) @map("sort_order")
+  status    ContentStatus @default(DRAFT)
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@map("banners")
+  @@schema("cms")
+}
