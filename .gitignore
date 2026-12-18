@@ -10,3 +10,4 @@ coverage
 apps/web/next-env.d.ts
 storage-test/
 *.tsbuildinfo
+dump.rdb

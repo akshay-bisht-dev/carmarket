@@ -7,6 +7,7 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
+COPY apps/api/scripts/postinstall.mjs apps/api/scripts/postinstall.mjs
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci -w @carmarket/api --include-workspace-root
 

@@ -16,7 +16,8 @@
     "db:reset": "prisma migrate reset --force --skip-seed && tsx --env-file=.env prisma/seed.ts --reset",
     "docs:openapi": "tsx --env-file=.env scripts/export-openapi.ts",
     "test": "vitest run",
-    "docs:db": "tsx scripts/gen-db-docs.ts"
+    "docs:db": "tsx scripts/gen-db-docs.ts",
+    "postinstall": "node scripts/postinstall.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
