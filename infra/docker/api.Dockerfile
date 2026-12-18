@@ -14,8 +14,9 @@ RUN npm ci -w @carmarket/api --include-workspace-root
 FROM deps AS build
 COPY apps/api apps/api
 RUN cd apps/api && npx prisma generate && npm run build
-# Drop dev dependencies but keep the Prisma CLI for `migrate deploy` at release time.
-RUN npm prune --omit=dev -w @carmarket/api && npm i --no-save prisma@7.10.1 -w @carmarket/api && cd apps/api && npx prisma generate
+# Drop dev dependencies. The Prisma CLI is a runtime dependency (the migrate service runs `migrate deploy`),
+# and the generated client lives inside @prisma/client, so both survive the prune.
+RUN npm prune --omit=dev -w @carmarket/api
 
 FROM base AS runtime
 ENV NODE_ENV=production PORT=4000 STORAGE_DIR=/data/storage
