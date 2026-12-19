@@ -13,10 +13,22 @@ An automotive marketplace for India: new and used cars, dealer inventory and lea
 
 ## Quick start (local)
 
-Prerequisites: Node 20+, PostgreSQL 16, Redis 7.
+Prerequisites: Git, Node.js 22 and Docker (for PostgreSQL and Redis). Run each command from the repository root.
+
+```bash
+git clone https://github.com/akshay-bisht-dev/carmarket.git
+```
+
+```bash
+cd carmarket
+```
 
 ```bash
 npm install
+```
+
+```bash
+npm run services:up
 ```
 
 ```bash
@@ -27,6 +39,8 @@ cp apps/api/.env.example apps/api/.env
 npm run db:migrate && npm run db:seed
 ```
 
+Then start the API and the website, each in its own terminal:
+
 ```bash
 npm run dev:api
 ```
@@ -35,9 +49,11 @@ npm run dev:api
 npm run dev:web
 ```
 
-Open http://localhost:3000. API docs: http://localhost:3000/api/docs.
+Open http://localhost:3000. API docs: http://localhost:3000/api/docs. Stop the database and Redis with `npm run services:down` (data is kept; add `-v` to the underlying `docker compose -f docker-compose.dev.yml down` to wipe it). On Windows, use `copy` instead of `cp`.
 
-Or run everything in containers: see [docs/deployment.md](docs/deployment.md#docker-compose).
+Already have PostgreSQL 16 and Redis 7 installed? Skip `services:up` and set `DATABASE_URL` / `REDIS_URL` in `apps/api/.env`.
+
+To run the whole stack in containers instead, see [docs/deployment.md](docs/deployment.md#docker-compose).
 
 ### Seeded accounts (password `Password@123`)
 
