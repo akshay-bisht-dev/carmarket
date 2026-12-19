@@ -156,6 +156,50 @@ pricing.get(
 const DEPRECIATION = [0.15, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85];
 const CONDITION = { EXCELLENT: 0.05, GOOD: 0, FAIR: -0.08, POOR: -0.18 } as const;
 
+export interface ValuationInput { variantId: string; year: number; kmDriven: number; ownerCount: number; cityId?: string | null; condition?: keyof typeof CONDITION; excludeListingId?: string }
+
+/**
+ * Used-car value estimate: a depreciation model from the new-car price, blended with live comparable
+ * listings when there are at least 3. Returns null when the variant has no reference price.
+ * Shared by the valuation tool and fraud checks (price anomaly detection).
+ */
+export async function estimateUsedValue(input: ValuationInput) {
+  const variant = await prisma.variant.findUnique({ where: { id: input.variantId }, include: { generation: true } });
+  if (!variant) throw notFound('Variant');
+  const ref = input.cityId ? await exShowroom(variant.id, input.cityId) : null;
+  const newPrice = Number(ref?.amountPaise ?? variant.exShowroomPaise ?? 0n);
+  if (!newPrice) return null;
+  const age = Math.max(0, new Date().getFullYear() - input.year);
+  let factor = 1 - (DEPRECIATION[Math.min(age, DEPRECIATION.length - 1)] ?? 0.85);
+  const expectedKm = Math.max(1, age) * 12_000;
+  const kmDelta = (input.kmDriven - expectedKm) / 10_000;
+  factor += kmDelta > 0 ? -0.02 * kmDelta : Math.min(0.05, -0.01 * kmDelta);
+  factor -= 0.04 * (Math.max(1, input.ownerCount) - 1);
+  factor += CONDITION[input.condition ?? 'GOOD'];
+  factor = Math.max(0.08, factor);
+  let estimate = newPrice * factor;
+
+  const comps = await prisma.listing.findMany({
+    where: {
+      status: 'ACTIVE',
+      type: 'USED',
+      variant: { generation: { modelId: variant.generation.modelId } },
+      year: { gte: input.year - 1, lte: input.year + 1 },
+      ...(input.excludeListingId ? { id: { not: input.excludeListingId } } : {}),
+    },
+    select: { pricePaise: true },
+    take: 200,
+  });
+  let method = 'Depreciation model';
+  if (comps.length >= 3) {
+    const sorted = comps.map((c) => Number(c.pricePaise)).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)]!;
+    estimate = 0.5 * estimate + 0.5 * median * 0.95; // asking prices run above transaction prices
+    method = `Depreciation model blended with ${comps.length} live listings`;
+  }
+  return { estimatePaise: estimate, method, comparables: comps.length };
+}
+
 pricing.post(
   '/valuation',
   {
@@ -171,40 +215,15 @@ pricing.post(
     }),
   },
   async ({ body }) => {
-    const variant = await prisma.variant.findUnique({ where: { id: body.variantId }, include: { generation: true } });
-    if (!variant) throw notFound('Variant');
-    const ref = body.cityId ? await exShowroom(variant.id, body.cityId) : null;
-    const newPrice = Number(ref?.amountPaise ?? variant.exShowroomPaise ?? 0n);
-    if (!newPrice) throw badRequest('Valuation is not available for this variant');
-    const age = Math.max(0, new Date().getFullYear() - body.year);
-    let factor = 1 - (DEPRECIATION[Math.min(age, DEPRECIATION.length - 1)] ?? 0.85);
-    const expectedKm = Math.max(1, age) * 12_000;
-    const kmDelta = (body.kmDriven - expectedKm) / 10_000;
-    factor += kmDelta > 0 ? -0.02 * kmDelta : Math.min(0.05, -0.01 * kmDelta);
-    factor -= 0.04 * (body.ownerCount - 1);
-    factor += CONDITION[body.condition];
-    factor = Math.max(0.08, factor);
-    let estimate = newPrice * factor;
-
-    const comps = await prisma.listing.findMany({
-      where: { status: 'ACTIVE', type: 'USED', variant: { generation: { modelId: variant.generation.modelId } }, year: { gte: body.year - 1, lte: body.year + 1 } },
-      select: { pricePaise: true },
-      take: 200,
-    });
-    let method = 'Depreciation model';
-    if (comps.length >= 3) {
-      const sorted = comps.map((c) => Number(c.pricePaise)).sort((a, b) => a - b);
-      const median = sorted[Math.floor(sorted.length / 2)]!;
-      estimate = 0.5 * estimate + 0.5 * median * 0.95; // asking prices run above transaction prices
-      method = `Depreciation model blended with ${comps.length} live listings`;
-    }
+    const v = await estimateUsedValue(body);
+    if (!v) throw badRequest('Valuation is not available for this variant');
     const round = (x: number) => Math.round(x / 100_00) * 100_00; // nearest ₹100
     return {
-      lowPaise: round(estimate * 0.93),
-      fairPaise: round(estimate),
-      highPaise: round(estimate * 1.07),
+      lowPaise: round(v.estimatePaise * 0.93),
+      fairPaise: round(v.estimatePaise),
+      highPaise: round(v.estimatePaise * 1.07),
       kind: 'ESTIMATE',
-      method,
+      method: v.method,
       disclaimer: 'This is an automated estimate, not an offer. Actual price depends on inspection.',
     };
   },

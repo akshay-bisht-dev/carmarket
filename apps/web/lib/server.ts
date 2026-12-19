@@ -2,6 +2,9 @@ import 'server-only';
 import { cookies } from 'next/headers';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
+// How long public API responses are cached by the web server, in seconds. Set to 0 to disable caching,
+// e.g. for end-to-end tests that reseed the database under a running server.
+const DEFAULT_REVALIDATE = Number(process.env.SSR_REVALIDATE_SECONDS ?? 60);
 
 /** Server-side fetch to the API, forwarding the visitor's session cookie. Returns null on 404. */
 export async function sfetch<T = any>(path: string, init: { revalidate?: number; auth?: boolean } = {}): Promise<T | null> { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -14,7 +17,7 @@ export async function sfetch<T = any>(path: string, init: { revalidate?: number;
   try {
     const res = await fetch(`${API}/api/v1${path}`, {
       headers,
-      ...(init.auth ? { cache: 'no-store' as const } : { next: { revalidate: init.revalidate ?? 60 } }),
+      ...(init.auth || DEFAULT_REVALIDATE <= 0 ? { cache: 'no-store' as const } : { next: { revalidate: init.revalidate ?? DEFAULT_REVALIDATE } }),
     });
     if (res.status === 404) return null;
     if (!res.ok) return null;

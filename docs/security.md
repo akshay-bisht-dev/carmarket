@@ -24,9 +24,23 @@
 
 ## Fraud monitoring
 
-In place: duplicate listing detection (same registration number on another live or pending listing) shown to approvers; OTP attempt limits; refresh-token reuse detection; user reports queue; dealer performance scoring that demotes unresponsive dealers; lead disputes with admin review; audit trail of privileged actions.
+Automated risk scoring runs when a listing is submitted, when a live listing's price, registration number or VIN changes, and when a customer sends an enquiry (`modules/fraud.ts`). Each suspicious signal becomes a **risk flag** with points:
 
-Not yet in place: automated risk scoring (velocity of listings or enquiries per device, price anomaly detection against city reference prices), device fingerprinting. These are the recommended next additions and fit as a job reading the existing tables.
+| Signal | Points | Raised when |
+|---|---|---|
+| Duplicate registration / VIN | 60 (another seller) · 20 (same seller relisting) | The same registration number or VIN is on another live or pending listing |
+| Price anomaly | 50 (under half the threshold) · 35 | A used car is priced below `fraud.priceAnomalyRatio` (default 60%) of its estimated value, from the same depreciation model and live comparables as the valuation tool |
+| New account | 15 | An individual seller's account is younger than `fraud.newAccountHours` (48) |
+| Listing velocity | 25 | An individual seller creates more than `fraud.maxListingsPerDay` (3) listings in 24 hours |
+| Enquiry burst | 30 (on the account) | A customer sends more than `fraud.maxEnquiriesPerHour` (10) enquiries in an hour; enquiries are never blocked |
+
+Open flags add up to the listing's risk score (capped at 100). At or above `fraud.holdScore` (60) a listing is **never auto-approved**, even under the `AUTO` inventory policy; the status history records why. Staff work the queue at `/admin/risk` and on each listing's review page: **Clear** (false alarm; the signal is not raised again for that listing) or **Confirm** (recorded finding; staff then reject the listing or suspend the account with the existing actions). Every decision needs a note and is audited. Thresholds are settings in `/admin/settings`.
+
+Duplicate detection uses **blind indexes**: a keyed HMAC-SHA256 of the normalised registration number and VIN (key derived from `DATA_ENCRYPTION_KEY`), stored next to the encrypted value. Matching is an indexed lookup, so no listing needs decrypting, and the hash cannot be reversed without the key. The hash columns are omitted from every query by default (Prisma global `omit`) and never appear in API responses.
+
+Also in place: OTP attempt limits, refresh-token reuse detection, the user reports queue, dealer performance scoring that demotes unresponsive dealers, lead disputes with admin review, and the audit trail of privileged actions.
+
+Not yet in place: device fingerprinting, and signals that need outside data (stolen-vehicle registries, the Vahan RC check). They fit as further signals in the same module.
 
 ## Privacy (DPDP Act 2023)
 

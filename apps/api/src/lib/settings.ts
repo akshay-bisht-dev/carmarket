@@ -17,6 +17,12 @@ export const SETTING_DEFAULTS = {
   'reviews.autoPublish': false,
   'featured.pricePerDayPaise': 9900,
   'referrals.rewardCredits': 2,
+  // Fraud monitoring: listings whose open risk flags add up to holdScore or more are never auto-approved.
+  'fraud.holdScore': 60,
+  'fraud.priceAnomalyRatio': 0.6, // flag used cars priced below this fraction of the estimated value
+  'fraud.newAccountHours': 48,
+  'fraud.maxListingsPerDay': 3, // per individual seller
+  'fraud.maxEnquiriesPerHour': 10, // per customer
   'marketplace.supportPhone': '+911800000000',
   'marketplace.supportEmail': 'support@carmarket.local',
 } as const;

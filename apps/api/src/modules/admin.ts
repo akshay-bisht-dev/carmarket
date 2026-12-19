@@ -5,7 +5,7 @@ import { moduleRouter, idParams, pageQuery, paginate, paged, zRupees } from '../
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { clearAuthCache } from '../lib/auth.js';
-import { allSettings, clearSettingsCache, SETTING_DEFAULTS, type SettingKey } from '../lib/settings.js';
+import { allSettings, clearSettingsCache, getSetting, SETTING_DEFAULTS, type SettingKey } from '../lib/settings.js';
 import { enqueue } from '../lib/queue.js';
 import { rupeesToPaise, slugify } from '../lib/util.js';
 import { documentLink, publish, recordStatus, reject, withPrivateFields } from './listingService.js';
@@ -232,7 +232,7 @@ a.post('/documents/:id/review', { summary: 'Approve or reject a document', permi
 
 a.get(
   '/listings',
-  { summary: 'Listings (approval queue)', permission: 'listings.read', query: pageQuery.extend({ status: z.enum(['DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SOLD', 'INACTIVE', 'EXPIRED']).optional(), type: z.enum(['NEW', 'USED']).optional(), sellerType: z.enum(['DEALER', 'INDIVIDUAL']).optional(), q: z.string().max(100).optional() }) },
+  { summary: 'Listings (approval queue)', permission: 'listings.read', query: pageQuery.extend({ status: z.enum(['DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SOLD', 'INACTIVE', 'EXPIRED']).optional(), type: z.enum(['NEW', 'USED']).optional(), sellerType: z.enum(['DEALER', 'INDIVIDUAL']).optional(), q: z.string().max(100).optional(), sort: z.enum(['oldest', 'newest', 'risk']).optional() }) },
   async ({ query }) => {
     const where: Prisma.ListingWhereInput = {
       ...(query.status ? { status: query.status } : {}),
@@ -243,7 +243,10 @@ a.get(
     const [items, total] = await Promise.all([
       prisma.listing.findMany({
         where,
-        orderBy: { updatedAt: query.status === 'PENDING_APPROVAL' ? 'asc' : 'desc' },
+        orderBy:
+          query.sort === 'risk'
+            ? [{ riskScore: 'desc' }, { updatedAt: 'asc' }]
+            : { updatedAt: (query.sort ?? (query.status === 'PENDING_APPROVAL' ? 'oldest' : 'newest')) === 'oldest' ? 'asc' : 'desc' },
         ...paginate(query),
         include: { photos: { take: 1 }, dealer: { select: { displayName: true, status: true } }, seller: { select: { name: true, phone: true, phoneVerifiedAt: true } }, city: { select: { name: true } }, _count: { select: { documents: true, photos: true } } },
       }),
@@ -268,13 +271,14 @@ a.get('/listings/:id', { summary: 'Listing review detail', permission: 'listings
     },
   });
   if (!l) throw notFound('Listing');
-  // Possible duplicates: same registration number on another live listing.
-  const dupes = l.registrationNumber
-    ? (await prisma.listing.findMany({ where: { id: { not: l.id }, status: { in: ['ACTIVE', 'PENDING_APPROVAL'] } }, select: { id: true, registrationNumber: true, vin: true, title: true } }))
-        .map(withPrivateFields)
-        .filter((x) => x.registrationNumber && x.registrationNumber === withPrivateFields(l).registrationNumber)
+  // Possible duplicates: same registration number or VIN on another live listing (indexed blind-index lookup).
+  const h = await prisma.listing.findUniqueOrThrow({ where: { id: l.id }, select: { registrationHash: true, vinHash: true } });
+  const match = [h.registrationHash && { registrationHash: h.registrationHash }, h.vinHash && { vinHash: h.vinHash }].filter(Boolean) as Prisma.ListingWhereInput[];
+  const dupes = match.length
+    ? await prisma.listing.findMany({ where: { id: { not: l.id }, status: { in: ['ACTIVE', 'PENDING_APPROVAL'] }, OR: match }, select: { id: true, title: true, status: true }, take: 20 })
     : [];
-  return { ...withPrivateFields(l), possibleDuplicates: dupes.map((d) => ({ id: d.id, title: d.title })) };
+  const riskFlags = await prisma.riskFlag.findMany({ where: { listingId: l.id }, include: { reviewedBy: { select: { name: true } } }, orderBy: [{ status: 'asc' }, { score: 'desc' }] });
+  return { ...withPrivateFields(l), possibleDuplicates: dupes, riskFlags, riskHoldScore: await getSetting('fraud.holdScore') };
 });
 
 a.post('/listings/:id/approve', { summary: 'Approve and publish a listing', permission: 'listings.approve', params: idParams }, async ({ params, me }) => {
@@ -598,9 +602,14 @@ a.get('/reports/summary', { summary: 'Business reports for a date range', permis
 a.get('/reports/export', { summary: 'CSV export (leads, payments or listings)', permission: 'reports.read', query: z.object({ type: z.enum(['leads', 'payments', 'listings']), from: z.coerce.date().optional(), to: z.coerce.date().optional() }) }, async ({ query, res, me }) => {
   const to = query.to ?? new Date();
   const from = query.from ?? new Date(to.getTime() - 30 * 86400_000);
+  // Column order is fixed per export so an empty period still downloads a file with headers.
+  const COLUMNS = {
+    leads: ['id', 'createdAt', 'type', 'status', 'dealer', 'source'],
+    payments: ['id', 'createdAt', 'dealer', 'purpose', 'status', 'taxable', 'tax', 'total', 'refunded', 'invoice'],
+    listings: ['id', 'createdAt', 'title', 'type', 'sellerType', 'status', 'price', 'city', 'views'],
+  } as const;
   const csv = (rows: Array<Record<string, unknown>>) => {
-    if (!rows.length) return '';
-    const cols = Object.keys(rows[0]!);
+    const cols: readonly string[] = COLUMNS[query.type];
     const esc = (v: unknown) => {
       let s = v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : String(v);
       if (/^[=+\-@]/.test(s)) s = `'${s}`; // spreadsheet formula injection guard

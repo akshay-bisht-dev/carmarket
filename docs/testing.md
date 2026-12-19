@@ -8,7 +8,7 @@
 npm test
 ```
 
-Current result: **6 files, 47 tests, all passing** (about 45 seconds). CI (`.github/workflows/ci.yml`) runs type checks, these tests, both builds and a dependency audit, then the end-to-end suite against production builds and a Docker Compose smoke test, on every push and pull request.
+Current result: **7 files, 54 tests, all passing** (about 45 seconds). CI (`.github/workflows/ci.yml`) runs type checks, these tests, both builds and a dependency audit, then the end-to-end suite against production builds and a Docker Compose smoke test, on every push and pull request.
 
 | File | What it proves |
 |---|---|
@@ -17,6 +17,7 @@ Current result: **6 files, 47 tests, all passing** (about 45 seconds). CI (`.git
 | `dealers.test.ts` | **Rule 2** (unverified dealers cannot publish); **rule 3** (one user, several dealerships, scoped access); **rule 9** (approval policies); sales-staff permission limits; CSV import with row errors and upserts; XLSX import; branches, staff, availability |
 | `leads.test.ts` | **Rule 4** (automatic assignment to an eligible nearby dealer, credit charged); **rule 5** under concurrent assignment; contact details hidden until accepted; CRM pipeline; SLA expiry with refund and reassignment; admin override with refund; dispute refunds |
 | `billing.test.ts` | Plan purchase end to end; CGST/SGST vs IGST; sequential invoice numbers; signature checks and idempotent capture; webhook signatures; refunds with **rule 10** history; featured listings charged to the wallet |
+| `fraud.test.ts` | Normalised blind-index hashes that never appear in responses; a copied registration on a brand-new account scores 75 and tops the risk-sorted queue; price anomalies against the valuation model; risky dealer stock held despite the `AUTO` policy; clearing and confirming flags (cleared signals stay cleared on resubmission, decisions audited); enquiry bursts flagged without blocking; staff-only access |
 | `platform.test.ts` | Append-only ledger and audit log; non-negative wallets; **rule 7** (one review per model); **rule 6** (verified vs estimate in the on-road price); EMI and valuation; privacy export and erasure; configurable compare limit with audit; reports and CSV; OpenAPI covers every route |
 
 Business rule 9 (configurable inventory approval) is covered in `dealers.test.ts`, which publishes under the `TRUSTED_AUTO` policy (new dealer goes to review) and then the `AUTO` policy (published immediately).
@@ -43,14 +44,14 @@ npm run e2e -w @carmarket/web
 
 The global setup reseeds the database the API uses (`seed.ts --reset`, which also clears cached catalogue data and rate-limit counters), then signs each demo user in once and reuses the session cookies. Point it at a development or CI database only; it refuses to run with `NODE_ENV=production`. Set `E2E_SKIP_SEED=1` to keep the current data.
 
-Current result: **20 tests, all passing** (about 2 minutes), stable across repeated runs.
+Current result: **21 tests, all passing** (about 30 seconds against production builds), stable across repeated runs. Start the web server with `SSR_REVALIDATE_SECONDS=0` for test runs, so it does not serve pages cached from before the reseed.
 
 | Spec | What it proves |
 |---|---|
 | `marketplace.spec.ts` | Plain-language search from the home page; listing detail with price, contact and `Car` structured data; comparing two cars; switching to Hindi and back; dealer, city and tool pages; sitemap and robots; 404 for unknown listings |
 | `journeys.spec.ts` | **Rule 8**: a customer without a verified mobile is asked to verify before enquiring. **Rules 4–5**: a customer enquires, the enquiry appears in their account, the dealer opens the lead, sees contact details locked, accepts and then sees the phone number. **Rule 1**: a seller creates a listing through the four-step editor (details, photo, RC document, submit); the public cannot see it; an admin approves it; it goes live |
 | `dealer.spec.ts` | Every portal page opens for an owner; marking a car reserved; sales staff do not see billing |
-| `admin.spec.ts` | All 21 admin sections render; approving a dealer document and verifying the dealer (**rule 2**); rejecting a listing with a reason; changing a setting and finding it in the audit log; report charts with their table view; a customer gets 403 from admin APIs |
+| `admin.spec.ts` | All 22 admin sections render; a copied listing shows as high risk at the top of the queue, its signals are explained, a reviewer clears one and the score drops; approving a dealer document and verifying the dealer (**rule 2**); rejecting a listing with a reason; changing a setting and finding it in the audit log; report charts with their table view; a customer gets 403 from admin APIs |
 | `mobile.spec.ts` | On a Pixel 7 viewport: menu, search, listing detail, and no horizontal overflow |
 
 Writing this suite found and fixed three real bugs:

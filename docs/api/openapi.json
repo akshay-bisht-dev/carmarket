@@ -3393,6 +3393,937 @@
         }
       }
     },
+    "/api/v1/pricing/on-road": {
+      "get": {
+        "tags": [
+          "Pricing & finance tools"
+        ],
+        "summary": "On-road price breakdown (verified vs estimated components)",
+        "parameters": [
+          {
+            "name": "variantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "cityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/history": {
+      "get": {
+        "tags": [
+          "Pricing & finance tools"
+        ],
+        "summary": "City price history for a variant",
+        "parameters": [
+          {
+            "name": "variantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "cityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/emi": {
+      "get": {
+        "tags": [
+          "Pricing & finance tools"
+        ],
+        "summary": "EMI calculator",
+        "parameters": [
+          {
+            "name": "price",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000000
+            }
+          },
+          {
+            "name": "downPayment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 9.5,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            }
+          },
+          {
+            "name": "tenureMonths",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 96
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/loan-eligibility": {
+      "get": {
+        "tags": [
+          "Pricing & finance tools"
+        ],
+        "summary": "Indicative loan eligibility (FOIR-based)",
+        "parameters": [
+          {
+            "name": "monthlyIncome",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000000
+            }
+          },
+          {
+            "name": "existingEmi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 9.5,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            }
+          },
+          {
+            "name": "tenureMonths",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 96
+            }
+          },
+          {
+            "name": "employment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "SALARIED",
+              "type": "string",
+              "enum": [
+                "SALARIED",
+                "SELF_EMPLOYED"
+              ]
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/valuation": {
+      "post": {
+        "tags": [
+          "Pricing & finance tools"
+        ],
+        "summary": "Used-car valuation estimate",
+        "description": "Rate limit: 30 requests / 600s.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "variantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 1990,
+                    "maximum": 2026
+                  },
+                  "kmDriven": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "ownerCount": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "cityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "condition": {
+                    "default": "GOOD",
+                    "type": "string",
+                    "enum": [
+                      "EXCELLENT",
+                      "GOOD",
+                      "FAIR",
+                      "POOR"
+                    ]
+                  }
+                },
+                "required": [
+                  "variantId",
+                  "year",
+                  "kmDriven"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/city-prices": {
+      "post": {
+        "tags": [
+          "Admin: pricing"
+        ],
+        "summary": "Publish a city price (closes the previous effective price, keeping history)",
+        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "variantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "cityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "exShowroom": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "VERIFIED",
+                      "ESTIMATE"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "effectiveFrom": {}
+                },
+                "required": [
+                  "variantId",
+                  "cityId",
+                  "exShowroom",
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Admin: pricing"
+        ],
+        "summary": "City prices for a variant",
+        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
+        "parameters": [
+          {
+            "name": "variantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/road-tax": {
+      "get": {
+        "tags": [
+          "Admin: pricing"
+        ],
+        "summary": "Road tax rules",
+        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
+        "parameters": [
+          {
+            "name": "stateCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin: pricing"
+        ],
+        "summary": "Add a road tax rule",
+        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "stateCode": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2
+                  },
+                  "fuel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "PETROL",
+                          "DIESEL",
+                          "CNG",
+                          "ELECTRIC",
+                          "HYBRID",
+                          "LPG"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minPrice": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "maxPrice": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ratePercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
+                  "flatFee": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "stateCode",
+                  "ratePercent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/road-tax/{id}": {
+      "patch": {
+        "tags": [
+          "Admin: pricing"
+        ],
+        "summary": "Update a road tax rule",
+        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "stateCode": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2
+                  },
+                  "fuel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "PETROL",
+                          "DIESEL",
+                          "CNG",
+                          "ELECTRIC",
+                          "HYBRID",
+                          "LPG"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minPrice": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "maxPrice": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ratePercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
+                  "flatFee": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/risk/flags": {
+      "get": {
+        "tags": [
+          "Admin: fraud monitoring"
+        ],
+        "summary": "Risk flags (fraud review queue)",
+        "description": "Requires permission `listings.approve` (MFA for privileged roles).",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "OPEN",
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLEARED",
+                "CONFIRMED"
+              ]
+            }
+          },
+          {
+            "name": "signal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DUPLICATE_REGISTRATION",
+                "DUPLICATE_VIN",
+                "PRICE_ANOMALY",
+                "NEW_ACCOUNT",
+                "LISTING_VELOCITY",
+                "ENQUIRY_VELOCITY"
+              ]
+            }
+          },
+          {
+            "name": "listingId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/risk/summary": {
+      "get": {
+        "tags": [
+          "Admin: fraud monitoring"
+        ],
+        "summary": "Open risk flags by signal",
+        "description": "Requires permission `listings.approve` (MFA for privileged roles).",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/risk/flags/{id}/review": {
+      "post": {
+        "tags": [
+          "Admin: fraud monitoring"
+        ],
+        "summary": "Clear (false alarm) or confirm (fraud) a risk flag",
+        "description": "Requires permission `listings.approve` (MFA for privileged roles).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "CLEARED",
+                      "CONFIRMED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "status",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/v1/listings/": {
       "get": {
         "tags": [
@@ -9200,720 +10131,6 @@
         }
       }
     },
-    "/api/v1/pricing/on-road": {
-      "get": {
-        "tags": [
-          "Pricing & finance tools"
-        ],
-        "summary": "On-road price breakdown (verified vs estimated components)",
-        "parameters": [
-          {
-            "name": "variantId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "cityId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/pricing/history": {
-      "get": {
-        "tags": [
-          "Pricing & finance tools"
-        ],
-        "summary": "City price history for a variant",
-        "parameters": [
-          {
-            "name": "variantId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "cityId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/pricing/emi": {
-      "get": {
-        "tags": [
-          "Pricing & finance tools"
-        ],
-        "summary": "EMI calculator",
-        "parameters": [
-          {
-            "name": "price",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000000000
-            }
-          },
-          {
-            "name": "downPayment",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "type": "number",
-              "minimum": 0
-            }
-          },
-          {
-            "name": "rate",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 9.5,
-              "type": "number",
-              "minimum": 0,
-              "maximum": 40
-            }
-          },
-          {
-            "name": "tenureMonths",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 60,
-              "type": "integer",
-              "minimum": 6,
-              "maximum": 96
-            }
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/pricing/loan-eligibility": {
-      "get": {
-        "tags": [
-          "Pricing & finance tools"
-        ],
-        "summary": "Indicative loan eligibility (FOIR-based)",
-        "parameters": [
-          {
-            "name": "monthlyIncome",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000000000
-            }
-          },
-          {
-            "name": "existingEmi",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "type": "number",
-              "minimum": 0
-            }
-          },
-          {
-            "name": "rate",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 9.5,
-              "type": "number",
-              "minimum": 0,
-              "maximum": 40
-            }
-          },
-          {
-            "name": "tenureMonths",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 60,
-              "type": "integer",
-              "minimum": 12,
-              "maximum": 96
-            }
-          },
-          {
-            "name": "employment",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": "SALARIED",
-              "type": "string",
-              "enum": [
-                "SALARIED",
-                "SELF_EMPLOYED"
-              ]
-            }
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/pricing/valuation": {
-      "post": {
-        "tags": [
-          "Pricing & finance tools"
-        ],
-        "summary": "Used-car valuation estimate",
-        "description": "Rate limit: 30 requests / 600s.",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "variantId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "year": {
-                    "type": "integer",
-                    "minimum": 1990,
-                    "maximum": 2026
-                  },
-                  "kmDriven": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 1000000
-                  },
-                  "ownerCount": {
-                    "default": 1,
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8
-                  },
-                  "cityId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "condition": {
-                    "default": "GOOD",
-                    "type": "string",
-                    "enum": [
-                      "EXCELLENT",
-                      "GOOD",
-                      "FAIR",
-                      "POOR"
-                    ]
-                  }
-                },
-                "required": [
-                  "variantId",
-                  "year",
-                  "kmDriven"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/pricing/city-prices": {
-      "post": {
-        "tags": [
-          "Admin: pricing"
-        ],
-        "summary": "Publish a city price (closes the previous effective price, keeping history)",
-        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "variantId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "cityId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "exShowroom": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "maximum": 1000000000
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "VERIFIED",
-                      "ESTIMATE"
-                    ]
-                  },
-                  "source": {
-                    "type": "string",
-                    "maxLength": 120
-                  },
-                  "effectiveFrom": {}
-                },
-                "required": [
-                  "variantId",
-                  "cityId",
-                  "exShowroom",
-                  "kind"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Admin: pricing"
-        ],
-        "summary": "City prices for a variant",
-        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
-        "parameters": [
-          {
-            "name": "variantId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/pricing/road-tax": {
-      "get": {
-        "tags": [
-          "Admin: pricing"
-        ],
-        "summary": "Road tax rules",
-        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
-        "parameters": [
-          {
-            "name": "stateCode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 2
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Admin: pricing"
-        ],
-        "summary": "Add a road tax rule",
-        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "stateCode": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 2
-                  },
-                  "fuel": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "PETROL",
-                          "DIESEL",
-                          "CNG",
-                          "ELECTRIC",
-                          "HYBRID",
-                          "LPG"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "minPrice": {
-                    "default": 0,
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "maxPrice": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "exclusiveMinimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "ratePercent": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 50
-                  },
-                  "flatFee": {
-                    "default": 0,
-                    "type": "number",
-                    "minimum": 0
-                  }
-                },
-                "required": [
-                  "stateCode",
-                  "ratePercent"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/pricing/road-tax/{id}": {
-      "patch": {
-        "tags": [
-          "Admin: pricing"
-        ],
-        "summary": "Update a road tax rule",
-        "description": "Requires permission `pricing.write` (MFA for privileged roles).",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "stateCode": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 2
-                  },
-                  "fuel": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "PETROL",
-                          "DIESEL",
-                          "CNG",
-                          "ELECTRIC",
-                          "HYBRID",
-                          "LPG"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "minPrice": {
-                    "default": 0,
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "maxPrice": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "exclusiveMinimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "ratePercent": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 50
-                  },
-                  "flatFee": {
-                    "default": 0,
-                    "type": "number",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Forbidden"
-          }
-        }
-      }
-    },
     "/api/v1/reviews/models/{modelId}": {
       "get": {
         "tags": [
@@ -13317,6 +13534,19 @@
             "schema": {
               "type": "string",
               "maxLength": 100
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "oldest",
+                "newest",
+                "risk"
+              ]
             }
           }
         ],

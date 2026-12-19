@@ -17,7 +17,8 @@
     "docs:openapi": "tsx --env-file=.env scripts/export-openapi.ts",
     "test": "vitest run",
     "docs:db": "tsx scripts/gen-db-docs.ts",
-    "postinstall": "node scripts/postinstall.mjs"
+    "postinstall": "node scripts/postinstall.mjs",
+    "db:backfill-hashes": "tsx --env-file=.env scripts/backfill-blind-index.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",

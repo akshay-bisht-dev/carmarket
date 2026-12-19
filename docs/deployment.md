@@ -111,4 +111,6 @@ flowchart LR
 | Search results stale (OpenSearch) | Enqueue a reindex (`search.index` jobs) or switch `SEARCH_PROVIDER=postgres`, which needs no index |
 | Payment captured but plan not active | Look up the payment in `/admin/payments`; webhooks and client confirmation are idempotent, so replaying the Razorpay webhook is safe |
 | Suspected account compromise | `/admin/users/{id}` → Suspend (revokes all sessions) and review `/admin/audit?actorId=…` |
+| After deploying the fraud-monitoring migration | Run `npm run db:backfill-hashes -w @carmarket/api` once, from a checkout with the production `DATABASE_URL` and `DATA_ENCRYPTION_KEY` (the runtime image has no `tsx`), to hash registration numbers and VINs stored earlier. It only touches rows without a hash, so re-running is safe |
+| Too many fraud flags, or too few | Tune `fraud.*` in `/admin/settings`; `fraud.holdScore` decides what is held from auto-approval |
 | Privacy erasure request | `/admin/privacy` → Delete & complete (anonymises personal data, keeps the financial records the law requires) |

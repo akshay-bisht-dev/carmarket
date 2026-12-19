@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end tests against a running stack (web on E2E_BASE_URL, API behind it).
- * The global setup reseeds the database the API uses, so point it at a dev or CI database only.
+ * The global setup reseeds the database the API uses, so point it at a dev or CI database only, and start the
+ * web server with SSR_REVALIDATE_SECONDS=0 so it does not serve cached pages from before the reseed.
  *   npm run e2e -w @carmarket/web
  */
 export default defineConfig({

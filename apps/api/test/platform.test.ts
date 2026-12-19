@@ -6,7 +6,7 @@ describe('data integrity', () => {
     const e = await prisma.ledgerEntry.findFirstOrThrow();
     await expect(prisma.ledgerEntry.update({ where: { id: e.id }, data: { amount: 999n } })).rejects.toThrow(/append-only/);
     await expect(prisma.ledgerEntry.delete({ where: { id: e.id } })).rejects.toThrow(/append-only/);
-    const a = await prisma.auditLog.findFirstOrThrow();
+    const a = await prisma.auditLog.create({ data: { action: 'test.append_only', entityType: 'Test' } });
     await expect(prisma.auditLog.delete({ where: { id: a.id } })).rejects.toThrow(/append-only/);
   });
 
@@ -96,6 +96,9 @@ describe('admin configuration & reports', () => {
     const csv = await admin.get('/admin/reports/export?type=payments');
     expect(csv.headers['content-type']).toMatch(/text\/csv/);
     expect(csv.text.split('\n')[0]).toContain('invoice');
+    // A period with no rows still has the header line.
+    const empty = await admin.get('/admin/reports/export?type=payments&from=2000-01-01&to=2000-01-02');
+    expect(empty.text).toBe('id,createdAt,dealer,purpose,status,taxable,tax,total,refunded,invoice');
   });
 
   it('publishes an OpenAPI document covering every route', async () => {

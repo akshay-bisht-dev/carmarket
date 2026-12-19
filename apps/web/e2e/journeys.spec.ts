@@ -17,7 +17,10 @@ test.describe('enquiry journey: customer → dealer', () => {
     const errors = trackErrors(customer);
     await login(customer, 'customer@carmarket.local');
     const { items } = await json(customer.request, '/listings?dealer=pune-auto-hub&pageSize=20');
-    const listing = items.find((l: { title: string; type: string }) => l.type === 'USED' && !l.title.includes('Ertiga'));
+    // Skip cars this customer already enquired about (the seed includes one), or the enquiry is a duplicate.
+    const mine = await json(customer.request, '/leads/mine');
+    const asked = new Set((mine.items ?? mine).map((l: { listingId: string | null }) => l.listingId));
+    const listing = items.find((l: { id: string; type: string }) => l.type === 'USED' && !asked.has(l.id));
     await customer.goto(`/cars/${listing.slug}`);
     await customer.getByRole('button', { name: 'Send enquiry' }).click();
     const dialog = customer.getByRole('dialog');

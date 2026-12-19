@@ -20,6 +20,21 @@ export function decrypt(token: string): string {
   return Buffer.concat([decipher.update(Buffer.from(ct, 'base64url')), decipher.final()]).toString('utf8');
 }
 
+// Separate key for blind indexes, derived from the encryption key so no new secret is needed,
+// but never used for encryption itself.
+const indexKey = createHmac('sha256', key).update('carmarket:blind-index:v1').digest();
+
+/**
+ * Deterministic keyed hash ("blind index") of a sensitive value, for equality lookups on encrypted
+ * columns. Values are normalised (upper-case, letters and digits only) so "MH 12-AB 1234" matches
+ * "MH12AB1234". Returns null for empty input.
+ */
+export function blindIndex(kind: 'registration' | 'vin', value: string | null | undefined): string | null {
+  const norm = (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!norm) return null;
+  return createHmac('sha256', indexKey).update(`${kind}:${norm}`).digest('hex');
+}
+
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString('base64url');
 export const hmac = (secret: string, data: string) => createHmac('sha256', secret).update(data).digest('hex');

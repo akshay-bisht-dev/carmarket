@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { date, inr, num } from '@/lib/format';
 import { Badge, ErrorNote, Loading } from '@/components/ui';
 import { DataTable, FilterSelect, PageHead, qp, usePaged } from '@/components/admin/kit';
+import { RiskBadge } from '@/components/admin/risk';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function AdminListings() {
@@ -12,7 +13,8 @@ export default function AdminListings() {
   const [type, setType] = useState('');
   const [sellerType, setSellerType] = useState('');
   const [q, setQ] = useState('');
-  const { data, error, loading, pager } = usePaged<any>('/admin/listings', { status, type, sellerType, q });
+  const [sort, setSort] = useState(qp('sort'));
+  const { data, error, loading, pager } = usePaged<any>('/admin/listings', { status, type, sellerType, q, sort });
   return (
     <div>
       <PageHead title="Listings" sub="Approve used-car listings and moderate inventory">
@@ -20,6 +22,12 @@ export default function AdminListings() {
         <FilterSelect label="Statuses" value={status} onChange={setStatus} options={['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'INACTIVE', 'SOLD', 'EXPIRED', 'DRAFT']} />
         <FilterSelect label="Types" value={type} onChange={setType} options={['NEW', 'USED']} />
         <FilterSelect label="Sellers" value={sellerType} onChange={setSellerType} options={['DEALER', 'INDIVIDUAL']} />
+        <select className="input w-auto" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="">Default order</option>
+          <option value="risk">Highest risk first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="newest">Newest first</option>
+        </select>
       </PageHead>
       <ErrorNote error={error} />
       {loading && !data ? <Loading /> : (
@@ -32,6 +40,7 @@ export default function AdminListings() {
             ['Price', (l) => inr(l.pricePaise), 'text-right'],
             ['Km', (l) => num(l.kmDriven), 'text-right'],
             ['Status', (l) => <Badge value={l.status} />],
+            ['Risk', (l) => <RiskBadge score={l.riskScore} />],
             ['Created', (l) => date(l.createdAt)],
           ]}
         />

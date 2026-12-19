@@ -21,6 +21,7 @@ Conventions: UUID primary keys (`gen_random_uuid` via Prisma `uuid()`), snake_ca
 - **Advertising**: [ad_campaigns](#ad_campaigns)
 - **Notifications, growth & analytics**: [notifications](#notifications), [push_subscriptions](#push_subscriptions), [referrals](#referrals), [analytics_events](#analytics_events)
 - **Administration**: [audit_logs](#audit_logs), [settings](#settings)
+- **Fraud monitoring**: [risk_flags](#risk_flags)
 - **CMS (schema: cms)**: [pages](#pages), [articles](#articles), [banners](#banners)
 - [Enumerations](#enumerations)
 
@@ -53,7 +54,7 @@ Conventions: UUID primary keys (`gen_random_uuid` via Prisma `uuid()`), snake_ca
 
 - Index: (status)
 
-Referenced by: `user_roles` (many), `sessions` (many), `dealer_members` (many), `listings` (many), `favourites` (many), `saved_searches` (many), `leads` (many), `documents` (many), `model_reviews` (many), `dealer_reviews` (many), `reports` (many), `support_tickets` (many), `ticket_messages` (many), `consents` (many), `privacy_requests` (many), `notifications` (many), `push_subscriptions` (many), `inspection_bookings` (many), `partner_enquiries` (many), `referrals` (many), `referrals`, `listing_views` (many), `lead_activities` (many)
+Referenced by: `user_roles` (many), `sessions` (many), `dealer_members` (many), `listings` (many), `favourites` (many), `saved_searches` (many), `leads` (many), `documents` (many), `model_reviews` (many), `dealer_reviews` (many), `reports` (many), `support_tickets` (many), `ticket_messages` (many), `consents` (many), `privacy_requests` (many), `notifications` (many), `push_subscriptions` (many), `inspection_bookings` (many), `partner_enquiries` (many), `referrals` (many), `referrals`, `risk_flags` (many), `listing_views` (many), `lead_activities` (many)
 
 ### roles
 
@@ -460,6 +461,9 @@ Referenced by: `listings` (many), `dealer_members` (many)
 | `registration_state` | String | yes |  |  |
 | `registration_number` | String | yes |  | private — never exposed publicly |
 | `vin` | String | yes |  | private |
+| `registration_hash` | String | yes |  | Keyed HMAC "blind indexes" of the normalised registration number and VIN, so duplicates are found with an index lookup without decrypting every listing. Not reversible without DATA_ENCRYPTION_KEY. |
+| `vin_hash` | String | yes |  |  |
+| `risk_score` | Int | no | default 0 | 0–100, from open risk flags |
 | `insurance_valid_till` | DateTime | yes |  |  |
 | `price_paise` | BigInt | no |  |  |
 | `price_kind` | enum PriceKind | no | default VERIFIED |  |
@@ -490,11 +494,14 @@ Referenced by: `listings` (many), `dealer_members` (many)
 - Index: (pricePaise)
 - Index: (sellerUserId)
 - Index: (lat, lng)
+- Index: (registrationHash)
+- Index: (vinHash)
+- Index: (status, riskScore)
 - Check `listing_price_positive`: "price_paise" > 0
 - Check `listing_seller_consistency`: ("seller_type" = 'DEALER' AND "dealer_id" IS NOT NULL) OR ("seller_type" = 'INDIVIDUAL' AND "seller_user_id" IS NOT NULL AND "dealer_id" IS NULL)
 - Generated `search_text` tsvector column with GIN index for full-text search
 
-Referenced by: `listing_photos` (many), `documents` (many), `listing_status_history` (many), `listing_price_history` (many), `favourites` (many), `leads` (many), `inspection_bookings` (many), `listing_views` (many)
+Referenced by: `listing_photos` (many), `documents` (many), `listing_status_history` (many), `listing_price_history` (many), `risk_flags` (many), `favourites` (many), `leads` (many), `inspection_bookings` (many), `listing_views` (many)
 
 ### listing_photos
 
@@ -1250,6 +1257,30 @@ Referenced by: `inspection_reports`
 | `updated_by_id` | String (Uuid) | yes |  |  |
 | `updated_at` | DateTime | no | auto-updated |  |
 
+## Fraud monitoring
+
+### risk_flags
+
+`marketplace.risk_flags` (Prisma model `RiskFlag`) — One suspicious signal about a listing or a user, raised automatically and reviewed by staff. Open flags add up to the listing's risk score; a high score holds the listing for manual review.
+
+| Column | Type | Null | Key / default | Description |
+|---|---|---|---|---|
+| `id` | String (Uuid) | no | PK, default uuid() |  |
+| `signal` | enum RiskSignal | no |  |  |
+| `score` | Int | no |  | contribution to the risk score |
+| `listing_id` | String (Uuid) | yes | FK → listings |  |
+| `user_id` | String (Uuid) | yes | FK → users | the account the signal is about |
+| `details` | Json | no | default "{}" |  |
+| `status` | enum RiskStatus | no | default OPEN |  |
+| `reviewed_by_id` | String (Uuid) | yes | FK → users |  |
+| `review_note` | String | yes |  |  |
+| `created_at` | DateTime | no | default now() |  |
+| `reviewed_at` | DateTime | yes |  |  |
+
+- Index: (status, createdAt)
+- Index: (listingId, status)
+- Index: (userId, status)
+
 ## CMS (schema: cms)
 
 ### pages
@@ -1344,6 +1375,8 @@ Referenced by: `inspection_reports`
 | `ReviewStatus` | `PENDING`, `PUBLISHED`, `REJECTED` |
 | `ReportTarget` | `LISTING`, `REVIEW`, `DEALER`, `USER` |
 | `ModerationStatus` | `OPEN`, `ACTIONED`, `DISMISSED` |
+| `RiskSignal` | `DUPLICATE_REGISTRATION`, `DUPLICATE_VIN`, `PRICE_ANOMALY`, `NEW_ACCOUNT`, `LISTING_VELOCITY`, `ENQUIRY_VELOCITY` |
+| `RiskStatus` | `OPEN`, `CLEARED`, `CONFIRMED` |
 | `TicketStatus` | `OPEN`, `IN_PROGRESS`, `WAITING_ON_CUSTOMER`, `RESOLVED`, `CLOSED` |
 | `PartnerType` | `INSPECTION`, `FINANCE`, `INSURANCE` |
 | `InspectionStatus` | `REQUESTED`, `SCHEDULED`, `COMPLETED`, `CANCELLED` |

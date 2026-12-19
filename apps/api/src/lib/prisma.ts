@@ -20,13 +20,18 @@ export function createPrismaClient(url = process.env.DATABASE_URL, options: Omit
   const max = Number(parsed.searchParams.get('connection_limit') ?? process.env.DATABASE_POOL_MAX ?? 10);
   parsed.searchParams.delete('connection_limit');
   const adapter = new PrismaPg({ connectionString: parsed.toString(), max }, schema ? { schema } : undefined);
-  return new PrismaClient({ ...options, adapter });
+  // Blind-index hashes never leave the API: they are omitted from every query unless selected explicitly.
+  return new PrismaClient({ ...options, adapter, omit: { listing: { registrationHash: true, vinHash: true } } });
 }
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+type AppPrismaClient = ReturnType<typeof createPrismaClient>;
+const globalForPrisma = globalThis as unknown as { prisma?: AppPrismaClient };
 export const prisma = globalForPrisma.prisma ?? createPrismaClient(process.env.DATABASE_URL, { log: ['warn', 'error'] });
 globalForPrisma.prisma = prisma;
 
-export type Tx = Prisma.TransactionClient;
-export type Db = PrismaClient | Tx;
+export type Tx = Parameters<Parameters<AppPrismaClient['$transaction']>[0]>[0];
+export type Db = AppPrismaClient | Tx;
 export { Prisma };
+
+/** A listing row as the API reads it: the blind-index hash columns are omitted globally. */
+export type StoredListing = Omit<import('@prisma/client').Listing, 'registrationHash' | 'vinHash'>;

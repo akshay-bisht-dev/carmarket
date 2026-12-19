@@ -4,7 +4,7 @@ import { type ListingStatus } from '@prisma/client';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { CATALOG, CITIES, PERMISSIONS, ROAD_TAX, ROLES, STATES } from './catalog-data.js';
 import { putObject } from '../src/lib/storage.js';
-import { encrypt } from '../src/lib/crypto.js';
+import { blindIndex, encrypt } from '../src/lib/crypto.js';
 import { creditWallet } from '../src/modules/wallet.js';
 import { invalidate, redis } from '../src/lib/redis.js';
 
@@ -110,7 +110,10 @@ async function main() {
   // ── Users ──
   const pw = await bcrypt.hash('Password@123', 12);
   const user = async (name: string, email: string, phone: string | null, roleKeys: string[]) => {
-    const u = await prisma.user.create({ data: { name, email, phone, passwordHash: pw, emailVerifiedAt: new Date(), phoneVerifiedAt: phone ? new Date() : null, referralCode: slug(name).replace(/-/g, '').slice(0, 6).toUpperCase() + Math.floor(rnd() * 90 + 10) } });
+    // Demo accounts are backdated (20–180 days) so they look established: fraud checks treat
+    // accounts younger than `fraud.newAccountHours` as new, and reports show realistic sign-up dates.
+    const joined = new Date(Date.now() - (20 + rnd() * 160) * 86_400_000);
+    const u = await prisma.user.create({ data: { name, email, phone, passwordHash: pw, createdAt: joined, emailVerifiedAt: joined, phoneVerifiedAt: phone ? joined : null, referralCode: slug(name).replace(/-/g, '').slice(0, 6).toUpperCase() + Math.floor(rnd() * 90 + 10) } });
     await prisma.userRole.createMany({ data: ['CUSTOMER', ...roleKeys].map((k) => ({ userId: u.id, roleId: roles[k]! })) });
     for (const purpose of ['TERMS', 'PRIVACY']) await prisma.consent.create({ data: { userId: u.id, purpose, granted: true, version: '2026-01' } });
     return u;
@@ -179,6 +182,7 @@ async function main() {
     const [colour, hex] = pick(COLOURS);
     const title = `${year} ${o.v.brand} ${o.v.model} ${o.v.name}`;
     const status = o.status ?? 'ACTIVE';
+    const reg = o.type === 'USED' ? `MH12${String.fromCharCode(65 + Math.floor(rnd() * 26))}${String.fromCharCode(65 + Math.floor(rnd() * 26))}${1000 + Math.floor(rnd() * 8999)}` : null;
     const l = await prisma.listing.create({
       data: {
         slug: `${slug(title)}-${n.toString(36)}${Math.floor(rnd() * 1e6).toString(36)}`,
@@ -187,7 +191,8 @@ async function main() {
         title, description: o.type === 'NEW' ? `Brand-new ${o.v.model} ${o.v.name} in ${colour}. Ask for the latest offers and exchange bonus.` : `Well-maintained ${o.v.model} in ${colour}. ${age < 3 ? 'Under manufacturer warranty.' : 'Full service history available.'} ${pick(['Single owner, driven gently.', 'Non-accidental, original paint.', 'New tyres fitted recently.', 'All documents clear, insurance valid.'])}`,
         year, kmDriven: km, ownerCount: o.type === 'NEW' ? 0 : 1 + Math.floor(rnd() * 2), color: colour,
         registrationState: o.type === 'USED' ? cityIds[Object.keys(cityIds).find((k) => cityIds[k]!.id === c.id) ?? 'Pune']!.state : null,
-        registrationNumber: o.type === 'USED' ? encrypt(`MH12${String.fromCharCode(65 + Math.floor(rnd() * 26))}${String.fromCharCode(65 + Math.floor(rnd() * 26))}${1000 + Math.floor(rnd() * 8999)}`) : null,
+        registrationNumber: reg ? encrypt(reg) : null,
+        registrationHash: blindIndex('registration', reg),
         pricePaise: paise(price), priceKind: 'VERIFIED', stockCount: o.type === 'NEW' ? 2 + Math.floor(rnd() * 6) : 1,
         cityId: c.id, pincode: c.pin, lat: c.lat, lng: c.lng, status,
         approvedAt: status === 'ACTIVE' ? now : null, publishedAt: status === 'ACTIVE' ? new Date(now.getTime() - rnd() * 20 * 86400_000) : null,

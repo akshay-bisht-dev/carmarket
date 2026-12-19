@@ -6,6 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { date, dateTime, inr, km, ownerLabel, titleCase } from '@/lib/format';
 import { Badge, ErrorNote, Loading } from '@/components/ui';
 import { ActButton, DataTable, DocLink, PageHead, ReasonButton } from '@/components/admin/kit';
+import { FlagDetails, ReviewFlag, RiskBadge, SIGNAL_LABEL } from '@/components/admin/risk';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function AdminListing({ params }: { params: Promise<{ id: string }> }) {
@@ -26,9 +27,29 @@ export default function AdminListing({ params }: { params: Promise<{ id: string 
         {l.status === 'ACTIVE' && <Link className="btn btn-ghost" href={`/cars/${l.slug}`}>View public page</Link>}
       </PageHead>
       {l.rejectionReason && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Last decision note: {l.rejectionReason}</p>}
+      {l.riskFlags?.length > 0 && (
+        <section className="card mb-4 p-4" aria-label="Fraud signals">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">Fraud signals</h2>
+            <RiskBadge score={l.riskScore} hold={l.riskHoldScore} />
+            {l.riskScore >= l.riskHoldScore && <span className="text-xs text-red-800">At or above the hold score ({l.riskHoldScore}): not auto-approved</span>}
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {l.riskFlags.map((f: any) => (
+              <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">{SIGNAL_LABEL[f.signal]} <span className="muted text-xs">+{f.score}</span></p>
+                  <FlagDetails flag={f} />
+                </div>
+                <ReviewFlag flag={f} onDone={reload} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {l.possibleDuplicates?.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Possible duplicates</strong> (same registration number on another live or pending listing):
+          <strong>Possible duplicates</strong> (same registration number or VIN on another live or pending listing):
           <ul className="mt-1 list-disc pl-5">{l.possibleDuplicates.map((x: any) => <li key={x.id}><Link className="underline" href={`/admin/listings/${x.id}`}>{x.title}</Link> — {x.status}</li>)}</ul>
         </div>
       )}

@@ -2,7 +2,7 @@
 
 - **Base URL:** `/api/v1` (through the web origin, for example `https://www.example.in/api/v1`, or directly on the API service on port 4000).
 - **Specification:** OpenAPI 3.1, generated from the same Zod schemas that validate requests. Live at `/api/docs/openapi.json` (with a route index at `/api/docs`) and exported to [api/openapi.json](api/openapi.json) by `npm run docs:openapi -w @carmarket/api`. Import it into Swagger UI, Postman or Insomnia.
-- **Size:** 215 paths, 245 operations. An integration test fails if any registered route is missing from the document.
+- **Size:** 218 paths, 248 operations. An integration test fails if any registered route is missing from the document.
 
 ## Conventions
 
@@ -43,7 +43,7 @@ Browsers receive `cm_at` (access, 15 minutes) and `cm_rt` (refresh, 30 days, pat
 | Pricing & finance tools, Finance & insurance | 8 | `GET /pricing/on-road`, `GET /pricing/emi`, `POST /pricing/valuation`, `GET /partners/offers` |
 | Dealer portal, inventory, leads & CRM, billing | 51 | `POST /dealer/inventory/import`, `POST /dealer/leads/{id}/accept`, `POST /dealer/billing/checkout` |
 | Notifications, Growth, Privacy & consent, Files | 14 | `POST /notifications/push/subscribe`, `POST /privacy/requests` |
-| Admin (all) | 95 | approvals, verification, lead override, refunds, catalogue, pricing, CMS, reports, settings, audit |
+| Admin (all) | 98 | approvals, verification, lead override, refunds, catalogue, pricing, CMS, reports, settings, audit, fraud review (`/admin/risk/*`) |
 | Webhooks | 1 | `POST /webhooks/razorpay` (HMAC signature required) |
 
 The OpenAPI file is the authoritative list, with request and response schemas, permissions and rate limits for each operation.

@@ -266,6 +266,25 @@ enum ModerationStatus {
   @@schema("marketplace")
 }
 
+enum RiskSignal {
+  DUPLICATE_REGISTRATION
+  DUPLICATE_VIN
+  PRICE_ANOMALY
+  NEW_ACCOUNT
+  LISTING_VELOCITY
+  ENQUIRY_VELOCITY
+
+  @@schema("marketplace")
+}
+
+enum RiskStatus {
+  OPEN
+  CLEARED
+  CONFIRMED
+
+  @@schema("marketplace")
+}
+
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -398,6 +417,8 @@ model User {
   partnerEnquiries   PartnerEnquiry[]
   referralsMade      Referral[]          @relation("Referrer")
   referredBy         Referral?           @relation("Referred")
+  riskFlags          RiskFlag[]          @relation("RiskSubjectUser")
+  riskReviews        RiskFlag[]          @relation("RiskReviewer")
   recentViews        ListingView[]
   leadActivities     LeadActivity[]
 
@@ -814,6 +835,11 @@ model Listing {
   registrationState String?      @map("registration_state")
   registrationNumber String?     @map("registration_number") // private — never exposed publicly
   vin              String?       // private
+  // Keyed HMAC "blind indexes" of the normalised registration number and VIN, so duplicates are found
+  // with an index lookup without decrypting every listing. Not reversible without DATA_ENCRYPTION_KEY.
+  registrationHash String?       @map("registration_hash")
+  vinHash          String?       @map("vin_hash")
+  riskScore        Int           @default(0) @map("risk_score") // 0–100, from open risk flags
   insuranceValidTill DateTime?   @map("insurance_valid_till")
   pricePaise       BigInt        @map("price_paise")
   priceKind        PriceKind     @default(VERIFIED) @map("price_kind")
@@ -845,6 +871,7 @@ model Listing {
   documents    Document[]
   statusHistory ListingStatusHistory[]
   priceHistory ListingPriceHistory[]
+  riskFlags    RiskFlag[]
   favourites   Favourite[]
   leads        Lead[]
   inspections  InspectionBooking[]
@@ -858,6 +885,9 @@ model Listing {
   @@index([pricePaise])
   @@index([sellerUserId])
   @@index([lat, lng])
+  @@index([registrationHash])
+  @@index([vinHash])
+  @@index([status, riskScore])
   @@map("listings")
   @@schema("marketplace")
 }
@@ -1595,6 +1625,34 @@ model Setting {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("settings")
+  @@schema("marketplace")
+}
+
+// ───────────────────────────── Fraud monitoring ─────────────────────────────
+
+// One suspicious signal about a listing or a user, raised automatically and reviewed by staff.
+// Open flags add up to the listing's risk score; a high score holds the listing for manual review.
+model RiskFlag {
+  id           String     @id @default(uuid()) @db.Uuid
+  signal       RiskSignal
+  score        Int // contribution to the risk score
+  listingId    String?    @map("listing_id") @db.Uuid
+  userId       String?    @map("user_id") @db.Uuid // the account the signal is about
+  details      Json       @default("{}")
+  status       RiskStatus @default(OPEN)
+  reviewedById String?    @map("reviewed_by_id") @db.Uuid
+  reviewNote   String?    @map("review_note")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  reviewedAt   DateTime?  @map("reviewed_at")
+
+  listing    Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user       User?    @relation("RiskSubjectUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?    @relation("RiskReviewer", fields: [reviewedById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([listingId, status])
+  @@index([userId, status])
+  @@map("risk_flags")
   @@schema("marketplace")
 }
 

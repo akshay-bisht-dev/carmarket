@@ -2,7 +2,7 @@
 
 Generated from `apps/api/prisma/schema.prisma` by `npm run docs:db -w @carmarket/api`. Do not edit by hand.
 
-65 tables in two PostgreSQL schemas (`marketplace`, `cms`). Each domain is drawn separately; relationships to tables in another domain are shown with that table as a bare box. Primary keys are UUIDs; money columns are BIGINT paise.
+66 tables in two PostgreSQL schemas (`marketplace`, `cms`). Each domain is drawn separately; relationships to tables in another domain are shown with that table as a bare box. Primary keys are UUIDs; money columns are BIGINT paise.
 
 ## Identity & access
 
@@ -317,6 +317,9 @@ erDiagram
     string registrationState
     string registrationNumber
     string vin
+    string registrationHash
+    string vinHash
+    int riskScore
     datetime insuranceValidTill
     bigint pricePaise
     enum priceKind
@@ -896,6 +899,28 @@ erDiagram
     string updatedById
     datetime updatedAt
   }
+```
+
+## Fraud monitoring
+
+```mermaid
+erDiagram
+  RiskFlag {
+    string id PK
+    enum signal
+    int score
+    string listingId FK
+    string userId FK
+    json details
+    enum status
+    string reviewedById FK
+    string reviewNote
+    datetime createdAt
+    datetime reviewedAt
+  }
+  Listing |o--o{ RiskFlag : "listing"
+  User |o--o{ RiskFlag : "user"
+  User |o--o{ RiskFlag : "reviewedBy"
 ```
 
 ## CMS (schema: cms)

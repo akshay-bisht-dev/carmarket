@@ -1,4 +1,5 @@
 import { Prisma, type LeadStatus, type LeadType } from '@prisma/client';
+import { assessEnquiryVelocity } from './fraud.js';
 import { prisma, type Tx } from '../lib/prisma.js';
 import { conflict, notFound, unprocessable } from '../lib/errors.js';
 import { getSetting } from '../lib/settings.js';
@@ -80,6 +81,8 @@ export async function createLead(input: CreateLeadInput) {
   } else {
     await assignLead(lead.id, {}).catch((err) => logger.warn({ err, leadId: lead.id }, 'auto-assignment failed'));
   }
+  // Fraud monitoring: flag unusual enquiry bursts for review (never blocks the enquiry).
+  if (lead.customerId) await assessEnquiryVelocity(lead.customerId).catch((err) => logger.warn({ err, leadId: lead.id }, 'enquiry risk check failed'));
   return { lead: await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }), duplicate: false };
 }
 

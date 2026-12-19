@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Availability, DocumentType, ListingStatus, Prisma, type Listing } from '@prisma/client';
+import type { StoredListing } from '../lib/prisma.js';
 import { prisma, type Db } from '../lib/prisma.js';
 import { badRequest, conflict, forbidden, notFound, unprocessable } from '../lib/errors.js';
-import { decrypt, encrypt } from '../lib/crypto.js';
+import { decrypt, blindIndex, encrypt } from '../lib/crypto.js';
+import { assessListing } from './fraud.js';
 import { putObject, signedPrivateUrl } from '../lib/storage.js';
 import { getSetting } from '../lib/settings.js';
 import { audit } from '../lib/audit.js';
@@ -53,6 +55,7 @@ export const listingInput = listingBase.extend({
 export const listingPatch = listingBase.partial();
 export type ListingInput = z.infer<typeof listingInput>;
 
+const LIVE_OR_REVIEW: Listing['status'][] = ['ACTIVE', 'PENDING_APPROVAL'];
 const EDITABLE_WHEN_LIVE_TRIGGERS_REVIEW: Array<keyof ListingInput> = ['variantId', 'year', 'kmDriven', 'ownerCount', 'registrationNumber', 'description'];
 
 async function resolveVariant(variantId: string) {
@@ -123,6 +126,8 @@ export async function createListing(
         registrationState: input.registrationState,
         registrationNumber: input.registrationNumber ? encrypt(input.registrationNumber) : null,
         vin: input.vin ? encrypt(input.vin) : null,
+        registrationHash: blindIndex('registration', input.registrationNumber),
+        vinHash: blindIndex('vin', input.vin),
         insuranceValidTill: input.insuranceValidTill,
         pricePaise: rupeesToPaise(input.price),
         priceKind: 'VERIFIED',
@@ -144,7 +149,7 @@ export async function createListing(
   return listing;
 }
 
-export async function updateListing(listing: Listing, input: z.infer<typeof listingPatch>, actorId: string) {
+export async function updateListing(listing: StoredListing, input: z.infer<typeof listingPatch>, actorId: string) {
   const data: Prisma.ListingUncheckedUpdateInput = {};
   let needsReview = false;
   if (input.variantId && input.variantId !== listing.variantId) {
@@ -162,8 +167,14 @@ export async function updateListing(listing: Listing, input: z.infer<typeof list
   for (const k of ['year', 'kmDriven', 'ownerCount', 'color', 'registrationState', 'insuranceValidTill', 'negotiable', 'description', 'stockCount', 'externalRef'] as const) {
     if (input[k] !== undefined) (data as Record<string, unknown>)[k] = input[k];
   }
-  if (input.registrationNumber !== undefined) data.registrationNumber = input.registrationNumber ? encrypt(input.registrationNumber) : null;
-  if (input.vin !== undefined) data.vin = input.vin ? encrypt(input.vin) : null;
+  if (input.registrationNumber !== undefined) {
+    data.registrationNumber = input.registrationNumber ? encrypt(input.registrationNumber) : null;
+    data.registrationHash = blindIndex('registration', input.registrationNumber);
+  }
+  if (input.vin !== undefined) {
+    data.vin = input.vin ? encrypt(input.vin) : null;
+    data.vinHash = blindIndex('vin', input.vin);
+  }
   const newPrice = input.price !== undefined ? rupeesToPaise(input.price) : null;
   if (newPrice !== null && newPrice !== listing.pricePaise) data.pricePaise = newPrice;
   if (listing.status === 'ACTIVE' && EDITABLE_WHEN_LIVE_TRIGGERS_REVIEW.some((k) => input[k] !== undefined && listing.type === 'USED')) needsReview = true;
@@ -181,6 +192,9 @@ export async function updateListing(listing: Listing, input: z.infer<typeof list
     if (data.pricePaise !== undefined) await tx.listingPriceHistory.create({ data: { listingId: u.id, pricePaise: u.pricePaise, priceKind: u.priceKind } });
     return u;
   });
+  // Re-assess when something fraud checks look at changes on a listing that is live or in review.
+  const riskRelevant = data.pricePaise !== undefined || input.registrationNumber !== undefined || input.vin !== undefined || needsReview;
+  if (riskRelevant && LIVE_OR_REVIEW.includes(updated.status)) await assessListing(updated);
   await audit({ actorId, action: 'listing.update', entityType: 'Listing', entityId: listing.id, before: listing, after: updated });
   await enqueue('search.index', { listingId: listing.id });
   return updated;
@@ -199,7 +213,7 @@ async function assertPlanListingLimit(dealerId: string) {
  * Rule 2: dealers must be verified before publishing.
  * Rule 9: NEW inventory follows the configurable approval policy.
  */
-export async function submitListing(listing: Listing, actorId: string) {
+export async function submitListing(listing: StoredListing, actorId: string) {
   if (!['DRAFT', 'REJECTED', 'INACTIVE', 'EXPIRED'].includes(listing.status)) throw conflict(`A ${listing.status.toLowerCase()} listing cannot be submitted`);
   const photos = await prisma.listingPhoto.count({ where: { listingId: listing.id } });
   if (photos < 1) throw unprocessable('Add at least one photo before submitting', 'PHOTOS_REQUIRED');
@@ -214,6 +228,10 @@ export async function submitListing(listing: Listing, actorId: string) {
     if (dealer.status !== 'VERIFIED') throw forbidden('Your dealership must be verified before publishing listings', 'DEALER_NOT_VERIFIED');
   }
 
+  // Fraud monitoring: score the listing before any approval decision.
+  const risk = await assessListing(listing);
+  const holdScore = await getSetting('fraud.holdScore');
+
   let autoApprove = false;
   if (listing.type === 'NEW' && listing.sellerType === 'DEALER') {
     const policy = await getSetting('inventory.newApprovalPolicy');
@@ -224,17 +242,18 @@ export async function submitListing(listing: Listing, actorId: string) {
       autoApprove = approved >= min;
     }
   }
-  if (autoApprove) return publish(listing, null, 'Auto-approved by inventory policy');
+  const held = autoApprove && risk.score >= holdScore;
+  if (autoApprove && !held) return publish(listing, null, 'Auto-approved by inventory policy');
 
   const updated = await prisma.$transaction(async (tx) => {
-    await recordStatus(tx, listing, 'PENDING_APPROVAL', actorId, 'Submitted for approval');
+    await recordStatus(tx, listing, 'PENDING_APPROVAL', actorId, held ? `Submitted; held for review (risk score ${risk.score})` : 'Submitted for approval');
     return tx.listing.update({ where: { id: listing.id }, data: { status: 'PENDING_APPROVAL', rejectionReason: null } });
   });
   await audit({ actorId, action: 'listing.submit', entityType: 'Listing', entityId: listing.id });
   return updated;
 }
 
-export async function publish(listing: Listing, approverId: string | null, note = 'Approved') {
+export async function publish(listing: StoredListing, approverId: string | null, note = 'Approved') {
   const expiryDays = await getSetting('listings.expiryDays');
   const updated = await prisma.$transaction(async (tx) => {
     await recordStatus(tx, listing, 'ACTIVE', approverId, note);
@@ -257,7 +276,7 @@ export async function publish(listing: Listing, approverId: string | null, note 
   return updated;
 }
 
-export async function reject(listing: Listing, approverId: string, reason: string) {
+export async function reject(listing: StoredListing, approverId: string, reason: string) {
   if (listing.status !== 'PENDING_APPROVAL') throw conflict('Only listings awaiting approval can be rejected');
   const updated = await prisma.$transaction(async (tx) => {
     await recordStatus(tx, listing, 'REJECTED', approverId, reason);
@@ -274,7 +293,7 @@ const OWNER_TRANSITIONS: Record<string, ListingStatus[]> = {
   INACTIVE: ['SOLD'],
 };
 
-export async function changeStatusByOwner(listing: Listing, to: ListingStatus, actorId: string) {
+export async function changeStatusByOwner(listing: StoredListing, to: ListingStatus, actorId: string) {
   if (!(OWNER_TRANSITIONS[listing.status] ?? []).includes(to)) throw conflict(`Cannot change a ${listing.status} listing to ${to}`);
   const updated = await prisma.$transaction(async (tx) => {
     await recordStatus(tx, listing, to, actorId);
@@ -284,7 +303,7 @@ export async function changeStatusByOwner(listing: Listing, to: ListingStatus, a
   return updated;
 }
 
-async function notifyOwner(listing: Listing, template: string, title: string, body: string) {
+async function notifyOwner(listing: StoredListing, template: string, title: string, body: string) {
   const data = { listingId: listing.id, url: listing.sellerType === 'DEALER' ? `/dealer/inventory` : `/account/listings` };
   if (listing.sellerUserId) return notify(listing.sellerUserId, { template, title, body, data, channels: ['EMAIL', 'SMS'] });
   if (listing.dealerId) {
@@ -310,7 +329,7 @@ function sniff(buf: Buffer): string | null {
   return null;
 }
 
-export async function addPhotos(listing: Listing, files: Express.Multer.File[]) {
+export async function addPhotos(listing: StoredListing, files: Express.Multer.File[]) {
   if (!files.length) throw badRequest('No photos uploaded');
   const max = await getSetting('listings.maxPhotos');
   const existing = await prisma.listingPhoto.count({ where: { listingId: listing.id } });

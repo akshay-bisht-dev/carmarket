@@ -12,6 +12,7 @@ export const ADMIN_NAV: Array<[string, string, string]> = [
   ['/admin', 'Overview', 'dashboard.read'],
   ['/admin/dealers', 'Dealers', 'dealers.read'],
   ['/admin/listings', 'Listings', 'listings.read'],
+  ['/admin/risk', 'Fraud review', 'listings.approve'],
   ['/admin/leads', 'Leads', 'leads.read'],
   ['/admin/disputes', 'Disputes', 'disputes.resolve'],
   ['/admin/users', 'Users', 'users.read'],

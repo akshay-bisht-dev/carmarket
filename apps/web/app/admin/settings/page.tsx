@@ -22,6 +22,11 @@ const META: Record<string, { label: string; help?: string; options?: string[] }>
   'reviews.autoPublish': { label: 'Publish reviews without moderation' },
   'featured.pricePerDayPaise': { label: 'Featured listing price per day (paise)' },
   'referrals.rewardCredits': { label: 'Referral reward (lead credits)' },
+  'fraud.holdScore': { label: 'Fraud hold score (0–100)', help: 'Listings scoring this or more always wait for manual review' },
+  'fraud.priceAnomalyRatio': { label: 'Price anomaly threshold', help: 'Flag used cars priced below this fraction of the estimated value (0.6 = 60%)' },
+  'fraud.newAccountHours': { label: 'New-account window (hours)' },
+  'fraud.maxListingsPerDay': { label: 'Listings per seller per day before flagging' },
+  'fraud.maxEnquiriesPerHour': { label: 'Enquiries per customer per hour before flagging' },
   'marketplace.supportPhone': { label: 'Support phone' },
   'marketplace.supportEmail': { label: 'Support email' },
 };

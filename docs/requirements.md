@@ -117,7 +117,7 @@ See [security.md](security.md) for detail.
 | Encryption in transit and at rest | Done in the application (AES-256-GCM fields); TLS and storage encryption are configured in the infrastructure |
 | Secure document storage | Done (private bucket or folder, signed expiring links) |
 | Rate limiting | Done (Redis fixed window per route) |
-| Fraud monitoring | Partial (duplicate listing detection, OTP attempt limits, refresh-token reuse detection, reports queue; no scoring model) |
+| Fraud monitoring | Done (risk scoring on listings and enquiries: duplicates by blind index, price anomalies, new accounts, velocity; risky listings held from auto-approval; `/admin/risk` review queue) |
 | Audit logging | Done (append-only by trigger) |
 | Consent and privacy requests | Done (DPDP-style export, correction, erasure by anonymisation) |
 | Backup and disaster recovery | Process (runbook in [deployment.md](deployment.md#backup-and-disaster-recovery)) |
