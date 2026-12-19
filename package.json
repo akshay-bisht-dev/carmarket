@@ -6,6 +6,8 @@
     "apps/*"
   ],
   "scripts": {
+    "services:up": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "services:down": "docker compose -f docker-compose.dev.yml down",
     "dev:api": "npm run dev -w @carmarket/api",
     "dev:web": "npm run dev -w @carmarket/web",
     "worker": "npm run worker -w @carmarket/api",
